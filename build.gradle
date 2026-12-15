@@ -79,3 +79,11 @@ publishing {
 		// retrieving dependencies.
 	}
 }
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "botmanager-test"
+		eula = true
+	}
+}
