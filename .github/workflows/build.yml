@@ -29,4 +29,5 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "results for ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" ci-out
       - name: check build passed
-        run: grep -q "build exit: 0" ci-out/status.txt
+        run: |
+          grep -q "build exit: 0" ci-out/status.txt
