@@ -7,7 +7,7 @@ status=$?
 echo "build exit: $status" > ci-out/status.txt
 cp build/libs/*.jar ci-out/ 2>/dev/null
 if [ -s ci/probe.txt ]; then
-  jar=$(find ~/.gradle .gradle -name '*.jar' -path '*minecraft*' -size +15M 2>/dev/null)
+  jar=$( { find ~/.gradle .gradle -name '*.jar' -path '*minecraft*' -size +15M; find ~/.gradle/caches/modules-2 -name '*.jar' -path '*fabric-api*' ! -name '*sources*'; } 2>/dev/null)
   echo "$jar" > ci-out/jars.txt
   cp_=$(echo "$jar" | paste -sd:)
   while read -r c; do
