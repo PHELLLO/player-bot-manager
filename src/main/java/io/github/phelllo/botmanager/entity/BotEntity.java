@@ -189,12 +189,6 @@ public class BotEntity extends PathfinderMob {
     }
 
     @Override
-    public void aiStep() {
-        updateSwingTime();
-        super.aiStep();
-    }
-
-    @Override
     public void hurtArmor(DamageSource source, float amount) {
         doHurtEquipment(source, amount, EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD);
     }

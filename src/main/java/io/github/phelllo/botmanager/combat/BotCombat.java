@@ -109,7 +109,7 @@ public final class BotCombat {
         boolean shield = BotGear.isShield(bot.getOffhandItem());
         if (canSee && cooldown <= 0 && bot.isWithinMeleeAttackRange(target)) {
             dropShield();
-            bot.swing(InteractionHand.MAIN_HAND);
+            bot.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
             bot.doHurtTarget(level, target);
             ItemStack held = bot.getMainHandItem();
             if (held.isDamageableItem()) held.hurtAndBreak(1, bot, EquipmentSlot.MAINHAND);
