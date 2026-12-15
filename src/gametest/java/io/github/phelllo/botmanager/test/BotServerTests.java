@@ -100,7 +100,7 @@ public class BotServerTests {
         floor(h);
         ServerPlayer p = owner(h);
         BotEntity a = bot(h, p, "STAY", "PASSIVE"), b = bot(h, p, "STAY", "PASSIVE"), c = bot(h, p, "STAY", "PASSIVE");
-        check(h, a != b && b != c && a.isAddedToLevel(), "not real independent entities");
+        check(h, a != b && b != c && h.getLevel().getEntity(a.getId()) == a, "not real independent entities");
         check(h, !a.record().settings.name().equals(b.record().settings.name()) && !b.record().settings.name().equals(c.record().settings.name()), "names not unique");
         h.succeed();
     }
