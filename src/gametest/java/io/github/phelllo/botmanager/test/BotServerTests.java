@@ -311,13 +311,13 @@ public class BotServerTests {
     public void axeCombat(GameTestHelper h) { fightWith(h, new ItemStack(Items.IRON_AXE), "AXE", 2, 2, Items.IRON_AXE); }
 
     @GameTest(maxTicks = 400)
-    public void bowCombat(GameTestHelper h) { fightWith(h, new ItemStack(Items.BOW), "BOW", 6, 6, Items.BOW); }
+    public void bowCombat(GameTestHelper h) { fightWith(h, new ItemStack(Items.BOW), "BOW", 7, 3, Items.BOW); }
 
     @GameTest(maxTicks = 400)
-    public void crossbowCombat(GameTestHelper h) { fightWith(h, new ItemStack(Items.CROSSBOW), "CROSSBOW", 6, 6, Items.CROSSBOW); }
+    public void crossbowCombat(GameTestHelper h) { fightWith(h, new ItemStack(Items.CROSSBOW), "CROSSBOW", 7, 3, Items.CROSSBOW); }
 
     @GameTest(maxTicks = 400)
-    public void tridentCombat(GameTestHelper h) { fightWith(h, new ItemStack(Items.TRIDENT), "TRIDENT", 6, 6, Items.TRIDENT); }
+    public void tridentCombat(GameTestHelper h) { fightWith(h, new ItemStack(Items.TRIDENT), "TRIDENT", 7, 3, Items.TRIDENT); }
 
     @GameTest(maxTicks = 300)
     public void shieldGoesToOffhand(GameTestHelper h) {

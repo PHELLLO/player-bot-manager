@@ -16,6 +16,9 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import io.github.phelllo.botmanager.world.BotManager;
 
 /** Weapon selection and the act of fighting: melee, bow, crossbow, trident, shield. */
 public final class BotCombat {
@@ -128,6 +131,16 @@ public final class BotCombat {
         if (bot.isUsingItem() && bot.getUsedItemHand() == InteractionHand.OFF_HAND) bot.stopUsingItem();
     }
 
+    private boolean friendInTheWay(ServerLevel level, LivingEntity target) {
+        Vec3 from = bot.getEyePosition();
+        Vec3 to = target.getBoundingBox().getCenter();
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(1),
+                e -> e != bot && e != target && e.isAlive() && !e.isSpectator() && BotManager.isFriendly(bot.record(), e))) {
+            if (e.getBoundingBox().inflate(0.3).clip(from, to).isPresent()) return true;
+        }
+        return false;
+    }
+
     private void ranged(ServerLevel level, LivingEntity target, boolean canSee) {
         if (!canSee) {
             charge = 0;
@@ -135,6 +148,13 @@ public final class BotCombat {
             return;
         }
         if (cooldown > 0) return;
+        if (friendInTheWay(level, target)) {
+            // Hold fire and step sideways until there is a clear shot.
+            charge = 0;
+            if (bot.isUsingItem()) bot.stopUsingItem();
+            bot.getMoveControl().strafe(0, bot.getId() % 2 == 0 ? 0.5f : -0.5f);
+            return;
+        }
         ItemStack weapon = bot.getMainHandItem();
         if (charge == 0 && !weapon.is(Items.CROSSBOW)) bot.startUsingItem(InteractionHand.MAIN_HAND);
         charge++;
