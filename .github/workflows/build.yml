@@ -19,6 +19,8 @@ jobs:
           java-version: '25'
           distribution: 'microsoft'
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
       - run: ci/run.sh
       - name: publish logs
         if: always()

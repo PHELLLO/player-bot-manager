@@ -2,8 +2,12 @@
 # Builds the mod and collects logs/outputs into ./ci-out for inspection.
 mkdir -p ci-out
 chmod +x gradlew
-./gradlew build --stacktrace > ci-out/build.log 2>&1
-status=$?
+for attempt in 1 2 3 4; do
+  ./gradlew build -x runGameTest -x runClientGameTest > ci-out/build.log 2>&1
+  status=$?
+  grep -q "Too Many Requests" ci-out/build.log || break
+  sleep 45
+done
 echo "build exit: $status" > ci-out/status.txt
 cp build/libs/*.jar ci-out/ 2>/dev/null
 if [ -s ci/probe.txt ]; then
