@@ -195,7 +195,7 @@ public class BotEntity extends PathfinderMob {
     }
 
     @Override
-    protected void hurtArmor(DamageSource source, float amount) {
+    public void hurtArmor(DamageSource source, float amount) {
         doHurtEquipment(source, amount, EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD);
     }
 
