@@ -1,0 +1,306 @@
+package io.github.phelllo.botmanager.net;
+
+import io.github.phelllo.botmanager.appearance.BotSettings;
+import io.github.phelllo.botmanager.config.BotConfig;
+import io.github.phelllo.botmanager.entity.BotEntity;
+import io.github.phelllo.botmanager.inventory.BotMenu;
+import io.github.phelllo.botmanager.preset.PresetManager;
+import io.github.phelllo.botmanager.team.BotTeam;
+import io.github.phelllo.botmanager.world.BotManager;
+import io.github.phelllo.botmanager.world.BotRecord;
+import io.github.phelllo.botmanager.world.BotWorldData;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.UUID;
+
+/** Executes every GUI button on the server, then replies with fresh state. */
+public final class BotActions {
+    public static void handle(ServerPlayer player, CompoundTag in) {
+        String message = run(player, in);
+        if (ServerPlayNetworking.canSend(player, BotNet.State.TYPE)) {
+            ServerPlayNetworking.send(player, new BotNet.State(state(player, message)));
+        }
+    }
+
+    /** Performs the action and returns a message for the player (empty if there is nothing to say). */
+    public static String run(ServerPlayer player, CompoundTag in) {
+        var server = player.level().getServer();
+        BotWorldData data = BotManager.data(server);
+        String action = in.getStringOr("action", "");
+        String value = in.getStringOr("value", "");
+        data.setDirty();
+
+        switch (action) {
+            case "refresh" -> { return ""; }
+            case "spawn" -> {
+                BotRecord r = BotManager.spawn(player, null);
+                return r == null ? "Bot limit reached (" + BotConfig.get().maxBots + "). Raise it in Settings." : "Spawned " + r.settings.name();
+            }
+            case "deleteAll" -> {
+                var mine = BotManager.ownedBy(server, player.getUUID());
+                mine.forEach(r -> BotManager.delete(player, r));
+                return "Deleted " + mine.size() + " bot(s)";
+            }
+            case "config" -> {
+                if (!server.isSingleplayer() && !server.getPlayerList().isOp(player.nameAndId())) return "Only operators can change settings";
+                try {
+                    BotConfig.applyJson(value);
+                } catch (RuntimeException e) {
+                    return "Invalid settings";
+                }
+                for (BotRecord r : data.bots.values()) if (r.entity != null) r.entity.applySettings();
+                return "";
+            }
+            case "teamCreate" -> {
+                String name = value.strip();
+                if (name.isEmpty() || name.length() > 32) return "Enter a team name (1-32 characters)";
+                BotTeam t = new BotTeam(UUID.randomUUID().toString(), player.getUUID().toString(), name, in.getIntOr("color", 0x3B82F6));
+                data.teams.put(t.id, t);
+                return "Created team " + name;
+            }
+            case "teamEdit", "teamDelete" -> {
+                BotTeam t = data.teams.get(in.getStringOr("team", ""));
+                if (t == null || !t.owner.equals(player.getUUID().toString())) return "Team not found";
+                if (action.equals("teamDelete")) {
+                    data.teams.remove(t.id);
+                    for (BotRecord r : data.bots.values()) if (r.settings.str("team").equals(t.id)) r.settings.tag.putString("team", "");
+                    return "Deleted team " + t.name;
+                }
+                switch (in.getStringOr("key", "")) {
+                    case "name" -> { if (!value.isBlank() && value.length() <= 32) t.name = value.strip(); }
+                    case "color" -> t.color = Integer.parseInt(value) & 0xFFFFFF;
+                    case "friendlyFire" -> t.friendlyFire = Boolean.parseBoolean(value);
+                    case "cooperate" -> t.cooperate = Boolean.parseBoolean(value);
+                    case "combat" -> { if (value.isEmpty() || BotSettings.COMBAT_MODES.contains(value)) t.combat = value; }
+                    default -> { }
+                }
+                return "";
+            }
+            case "presetSpawn" -> {
+                CompoundTag preset = PresetManager.load(value);
+                if (preset == null) return "Could not read preset " + value;
+                BotRecord r = BotManager.spawn(player, preset);
+                return r == null ? "Bot limit reached (" + BotConfig.get().maxBots + ")" : "Spawned " + r.settings.name() + " from " + value;
+            }
+            case "presetDelete" -> {
+                return PresetManager.delete(value) ? "Deleted preset " + value : "Could not delete preset";
+            }
+            case "presetImport" -> {
+                CompoundTag preset = PresetManager.parse(value);
+                if (preset == null) return "The clipboard doesn't contain a valid preset";
+                String name = preset.getCompoundOrEmpty("settings").getStringOr("name", "Imported");
+                return PresetManager.save(name, preset) ? "Imported preset " + PresetManager.clean(name) : "Could not save preset";
+            }
+            default -> { }
+        }
+
+        BotRecord r;
+        try {
+            r = data.bots.get(UUID.fromString(in.getStringOr("bot", "")));
+        } catch (IllegalArgumentException e) {
+            return "Select a bot first";
+        }
+        if (r == null || !r.owner.equals(player.getUUID())) return "That bot no longer exists";
+        BotEntity bot = r.entity;
+        String name = r.settings.name();
+
+        switch (action) {
+            case "set" -> {
+                String key = in.getStringOr("key", "");
+                if (!r.settings.set(key, value)) return "Invalid value for " + key;
+                if (bot != null) {
+                    bot.applySettings();
+                    if (key.equals("maxHealth")) bot.setHealth(bot.getMaxHealth());
+                }
+            }
+            case "team" -> {
+                if (!value.isEmpty()) {
+                    BotTeam t = data.teams.get(value);
+                    if (t == null || !t.owner.equals(player.getUUID().toString())) return "Team not found";
+                }
+                r.settings.tag.putString("team", value);
+            }
+            case "delete" -> {
+                BotManager.delete(player, r);
+                return "Deleted " + name;
+            }
+            case "respawn" -> {
+                return BotManager.respawn(server, r) ? name + " is back" : name + " can't respawn right now";
+            }
+            case "follow" -> BotManager.setBehavior(r, "FOLLOW");
+            case "stay" -> BotManager.setBehavior(r, "STAY");
+            case "idle", "stand", "stopPatrol" -> BotManager.setBehavior(r, "IDLE");
+            case "sit" -> BotManager.setBehavior(r, "SIT");
+            case "come" -> BotManager.setBehavior(r, "COME");
+            case "guard" -> {
+                if (bot == null && !BotManager.bringToOwner(r, player)) return name + " isn't in the world right now";
+                r.guard = player.blockPosition();
+                BotManager.setBehavior(r, "GUARD");
+                return name + " will guard " + r.guard.toShortString();
+            }
+            case "patrolAdd" -> {
+                if (r.patrol.size() >= 32) return "Maximum 32 patrol points";
+                r.patrol.add(player.blockPosition());
+                return "Patrol point " + r.patrol.size() + " set at " + player.blockPosition().toShortString();
+            }
+            case "patrolClear" -> {
+                r.patrol.clear();
+                if (r.settings.behavior().equals("PATROL")) BotManager.setBehavior(r, "IDLE");
+                return "Patrol points cleared";
+            }
+            case "patrol" -> {
+                if (r.patrol.size() < 2) return "Add at least 2 patrol points first";
+                BotManager.setBehavior(r, "PATROL");
+            }
+            case "setHome" -> {
+                if (bot == null) return name + " isn't in the world right now";
+                r.home = bot.blockPosition();
+                return "Respawn location saved at " + r.home.toShortString();
+            }
+            case "teleport" -> {
+                if (!BotConfig.get().allowTeleport) return "Teleporting is turned off in Settings";
+                return BotManager.bringToOwner(r, player) ? "" : name + " can't teleport right now";
+            }
+            case "presetSave" -> {
+                BotTeam t = data.teams.get(r.settings.str("team"));
+                String presetName = value.isBlank() ? name : value;
+                return PresetManager.save(presetName, PresetManager.fromRecord(r, t == null ? "" : t.name))
+                        ? "Saved preset " + PresetManager.clean(presetName) : "Enter a valid preset name";
+            }
+            case "presetLoad" -> {
+                CompoundTag preset = PresetManager.load(value);
+                if (preset == null) return "Could not read preset " + value;
+                if (bot == null) return name + " isn't in the world right now";
+                for (var stack : bot.takeEverything()) player.spawnAtLocation(player.level(), stack);
+                CompoundTag saved = preset.getCompoundOrEmpty("settings");
+                for (String key : saved.keySet()) {
+                    if (key.equals("team") || key.equals("behavior")) continue;
+                    r.settings.tag.put(key, saved.get(key).copy());
+                }
+                r.entityData = preset.getCompoundOrEmpty("entity").copy();
+                for (String k : new String[]{"Pos", "Motion", "Rotation", "UUID", "Passengers", "sleeping_pos"}) r.entityData.remove(k);
+                double x = bot.getX(), y = bot.getY(), z = bot.getZ();
+                bot.restoreFrom(r);
+                bot.snapTo(x, y, z);
+                bot.applySettings();
+                return "Loaded " + value + " onto " + r.settings.name() + ". Its previous items were dropped next to you.";
+            }
+            case "presetExport" -> {
+                return "";
+            }
+            case "duplicate" -> {
+                BotTeam t = data.teams.get(r.settings.str("team"));
+                BotRecord copy = BotManager.spawn(player, PresetManager.fromRecord(r, t == null ? "" : t.name));
+                return copy == null ? "Bot limit reached (" + BotConfig.get().maxBots + ")" : "Created " + copy.settings.name();
+            }
+            case "inventory" -> {
+                if (bot == null || bot.level() != player.level()) return name + " isn't loaded near you. Use Teleport to me first.";
+                BotMenu.open(player, bot);
+            }
+            case "hold" -> {
+                if (bot == null) return name + " isn't in the world right now";
+                int slot = in.getIntOr("slot", -1);
+                if (slot < 0 || slot >= BotEntity.INVENTORY_SIZE) return "Invalid slot";
+                var next = bot.inventory.getItem(slot);
+                bot.inventory.setItem(slot, bot.getMainHandItem());
+                bot.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, next);
+                r.settings.tag.putString("weapon", "MANUAL");
+            }
+            case "attack" -> {
+                if (bot == null) return name + " isn't in the world right now";
+                LivingEntity victim = lookedAt(player, bot);
+                if (victim == null) return "Look at a creature (within 48 blocks) and try again";
+                if (r.settings.behavior().equals("SIT")) BotManager.setBehavior(r, "IDLE");
+                bot.brain.orderAttack(victim);
+                return name + " is attacking " + victim.getName().getString();
+            }
+            case "stopAttack" -> {
+                if (bot != null) bot.brain.stopAttacking();
+            }
+            case "mount" -> {
+                if (bot == null) return name + " isn't in the world right now";
+                Mob best = null;
+                for (Mob m : bot.level().getEntitiesOfClass(Mob.class, bot.getBoundingBox().inflate(12),
+                        m -> m != bot && !(m instanceof BotEntity) && m.isAlive() && !m.isBaby() && !m.isVehicle() && m.isSaddled())) {
+                    if (best == null || m.distanceToSqr(bot) < best.distanceToSqr(bot)) best = m;
+                }
+                if (best == null) return "No free saddled animal within 12 blocks of " + name;
+                bot.brain.orderMount(best);
+                return name + " is going to ride the " + best.getType().getDescription().getString();
+            }
+            case "dismount" -> {
+                if (bot != null) bot.stopRiding();
+            }
+            default -> { return "Unknown action: " + action; }
+        }
+        return "";
+    }
+
+    /** The living entity closest to the player's crosshair, ignoring the bot itself and friends. */
+    private static LivingEntity lookedAt(ServerPlayer player, BotEntity bot) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getViewVector(1).scale(48));
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (LivingEntity e : player.level().getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(2),
+                e -> e != player && e != bot && e.isAlive() && !BotManager.isFriendly(bot.record(), e))) {
+            var hit = e.getBoundingBox().inflate(0.4).clip(eye, end);
+            if (hit.isEmpty() || !player.hasLineOfSight(e)) continue;
+            double d = hit.get().distanceToSqr(eye);
+            if (d < bestDist) {
+                bestDist = d;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    public static CompoundTag state(ServerPlayer player, String message) {
+        var server = player.level().getServer();
+        BotWorldData data = BotManager.data(server);
+        CompoundTag out = new CompoundTag();
+        out.putString("message", message);
+        out.putString("config", BotConfig.get().toJson());
+        ListTag bots = new ListTag();
+        for (BotRecord r : BotManager.ownedBy(server, player.getUUID())) {
+            CompoundTag b = new CompoundTag();
+            b.putString("id", r.id.toString());
+            b.put("settings", r.settings.tag.copy());
+            BotEntity e = r.entity;
+            b.putInt("entity", e != null && e.level() == player.level() ? e.getId() : -1);
+            b.putBoolean("dead", r.dead);
+            b.putInt("respawnTicks", r.respawnTicks);
+            double max = r.settings.num("maxHealth");
+            b.putFloat("health", r.dead ? 0 : e != null ? e.getHealth() : r.entityData.getFloatOr("Health", (float) max));
+            b.putFloat("maxHealth", e != null ? e.getMaxHealth() : (float) max);
+            b.putString("status", r.dead ? "Dead" : e != null ? e.brain.status() : "Unloaded");
+            b.putInt("hunger", e != null ? e.brain.hunger : r.entityData.getIntOr("BotHunger", 20));
+            b.putInt("patrolPoints", r.patrol.size());
+            BlockPos g = r.guard;
+            b.putString("guard", g == null ? "" : g.toShortString());
+            b.putInt("kills", r.kills);
+            b.putInt("deaths", r.deaths);
+            b.putFloat("damageDealt", r.damageDealt);
+            b.putFloat("damageReceived", r.damageReceived);
+            b.putLong("aliveTicks", r.aliveTicks);
+            bots.add(b);
+        }
+        out.put("bots", bots);
+        ListTag teams = new ListTag();
+        for (BotTeam t : data.teams.values()) if (t.owner.equals(player.getUUID().toString())) teams.add(t.save());
+        out.put("teams", teams);
+        ListTag presets = new ListTag();
+        for (String p : PresetManager.list()) presets.add(StringTag.valueOf(p));
+        out.put("presets", presets);
+        return out;
+    }
+}

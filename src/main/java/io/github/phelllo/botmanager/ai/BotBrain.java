@@ -1,0 +1,430 @@
+package io.github.phelllo.botmanager.ai;
+
+import io.github.phelllo.botmanager.combat.BotCombat;
+import io.github.phelllo.botmanager.combat.BotTargeting;
+import io.github.phelllo.botmanager.config.BotConfig;
+import io.github.phelllo.botmanager.entity.BotEntity;
+import io.github.phelllo.botmanager.inventory.BotGear;
+import io.github.phelllo.botmanager.world.BotManager;
+import io.github.phelllo.botmanager.world.BotRecord;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Saddleable;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.phys.Vec3;
+
+/** Per-bot behavior: movement modes, stuck handling, hazards, food, healing, sleeping, mounting. */
+public final class BotBrain {
+    private final BotEntity bot;
+    private final BotCombat combat;
+    private LivingEntity target;
+    private LivingEntity ordered;
+    private ItemEntity drop;
+    private int patrolIndex;
+    private int eatTicks;
+    private int healCooldown;
+    private int stuckTicks, stuckCount;
+    private Vec3 lastPos = Vec3.ZERO;
+    private int repath;
+    private boolean configured;
+    private Mob mountTarget;
+    private int mountTicks;
+    public int hunger = 20;
+    private String status = "Idle";
+
+    public BotBrain(BotEntity bot) {
+        this.bot = bot;
+        this.combat = new BotCombat(bot);
+    }
+
+    public LivingEntity target() { return target; }
+    public String status() { return status; }
+
+    public void orderAttack(LivingEntity victim) {
+        ordered = victim;
+        target = victim;
+    }
+
+    public void stopAttacking() {
+        ordered = null;
+        target = null;
+        combat.reset();
+        BotManager.forgetAttackers(bot.record());
+    }
+
+    public void orderMount(Mob mount) {
+        mountTarget = mount;
+        mountTicks = 200;
+    }
+
+    public void onBehaviorChanged() {
+        stuckCount = 0;
+        repath = 0;
+        bot.getNavigation().stop();
+        if (bot.isSleeping()) bot.stopSleeping();
+    }
+
+    public void tick(ServerLevel level) {
+        BotRecord r = bot.record();
+        BotConfig cfg = BotConfig.get();
+        if (!configured) {
+            configured = true;
+            for (PathType t : new PathType[]{PathType.LAVA, PathType.FIRE, PathType.DAMAGING, PathType.POWDER_SNOW}) bot.setPathfindingMalus(t, -1);
+            bot.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 16);
+            bot.setPathfindingMalus(PathType.DAMAGING_IN_NEIGHBOR, 16);
+            bot.getNavigation().setCanFloat(true);
+        }
+        r.aliveTicks++;
+        if (bot.tickCount % 600 == 0 && hunger > 0) hunger--;
+        if (bot.tickCount % 80 == 0 && hunger >= 14 && bot.getHealth() < bot.getMaxHealth()) bot.heal(1);
+        if (r.settings.bool("particles") && bot.tickCount % 8 == 0)
+            level.sendParticles(ParticleTypes.WITCH, bot.getX(), bot.getY() + 1, bot.getZ(), 2, 0.3, 0.6, 0.3, 0);
+
+        String behavior = r.settings.behavior();
+        if (bot.isSleeping()) {
+            status = "Sleeping";
+            if (level.isBrightOutside() || !r.settings.bool("sleep") || target != null || bot.hurtTime > 0) bot.stopSleeping();
+            else {
+                if (bot.tickCount % cfg.aiInterval == 0) acquire(level, cfg);
+                return;
+            }
+        }
+
+        if (bot.tickCount % cfg.aiInterval == 0) acquire(level, cfg);
+        if (target != null && !BotTargeting.valid(bot, target)) {
+            target = null;
+            ordered = null;
+            combat.reset();
+            bot.getNavigation().stop();
+        }
+
+        if (cfg.aiFood) food(level);
+        if (r.settings.bool("medic") && bot.tickCount % 10 == 0) medic(level);
+        if (healCooldown > 0) healCooldown--;
+
+        if (!cfg.aiMovement) {
+            status = "AI paused";
+            bot.getNavigation().stop();
+            if (target != null && !behavior.equals("SIT")) combat.tick(level, target);
+            return;
+        }
+
+        escapeHazards(level);
+
+        if (behavior.equals("SIT")) {
+            status = "Sitting";
+            bot.getNavigation().stop();
+            combat.reset();
+            return;
+        }
+
+        if (mountTarget != null) {
+            if (!mountTarget.isAlive() || --mountTicks <= 0 || bot.isPassenger()) mountTarget = null;
+            else if (bot.distanceTo(mountTarget) < 2.5) {
+                bot.startRiding(mountTarget, true, true);
+                mountTarget = null;
+            } else {
+                status = "Going to mount";
+                go(mountTarget.position(), 1.2);
+                return;
+            }
+        }
+
+        if (target != null) {
+            fight(level, r, behavior);
+            return;
+        }
+
+        if (cfg.aiPickup && bot.viewers == 0 && pickup(level, behavior)) return;
+
+        switch (behavior) {
+            case "FOLLOW", "COME" -> {
+                ServerPlayer owner = owner(level);
+                if (owner == null) {
+                    status = "Waiting for owner";
+                    halt();
+                } else {
+                    double keep = behavior.equals("COME") ? 2.5 : r.settings.num("followDist");
+                    double d = bot.distanceTo(owner);
+                    bot.getLookControl().setLookAt(owner, 10, 40);
+                    if (d > keep) {
+                        boolean sprint = d > keep + 3 || owner.isSprinting();
+                        bot.setSprinting(sprint);
+                        status = behavior.equals("COME") ? "Coming" : "Following";
+                        go(owner.position(), sprint ? 1.35 : 1.0);
+                    } else {
+                        halt();
+                        status = "Following";
+                        if (behavior.equals("COME")) BotManager.setBehavior(r, "IDLE");
+                    }
+                }
+            }
+            case "PATROL" -> {
+                if (r.patrol.isEmpty()) {
+                    status = "No patrol points";
+                    halt();
+                } else {
+                    patrolIndex %= r.patrol.size();
+                    Vec3 p = Vec3.atBottomCenterOf(r.patrol.get(patrolIndex));
+                    status = "Patrolling " + (patrolIndex + 1) + "/" + r.patrol.size();
+                    if (bot.position().distanceToSqr(p) < 2.6) {
+                        patrolIndex = (patrolIndex + 1) % r.patrol.size();
+                        repath = 0;
+                    } else go(p, 1.0);
+                }
+            }
+            case "GUARD" -> {
+                status = "Guarding";
+                if (r.guard != null && bot.position().distanceToSqr(Vec3.atBottomCenterOf(r.guard)) > 4) go(Vec3.atBottomCenterOf(r.guard), 1.1);
+                else halt();
+                trySleep(level);
+            }
+            case "STAY" -> {
+                status = "Staying";
+                halt();
+                trySleep(level);
+            }
+            default -> {
+                status = "Idle";
+                halt();
+                trySleep(level);
+            }
+        }
+    }
+
+    private void acquire(ServerLevel level, BotConfig cfg) {
+        if (!cfg.aiCombat) {
+            target = null;
+            return;
+        }
+        if (ordered != null && BotTargeting.valid(bot, ordered)) {
+            target = ordered;
+            return;
+        }
+        ordered = null;
+        LivingEntity next = BotTargeting.find(bot, level);
+        if (next == null && target != null) {
+            combat.reset();
+            bot.getNavigation().stop();
+        }
+        target = next;
+        if (target != null) combat.selectWeapon(target);
+    }
+
+    private void fight(ServerLevel level, BotRecord r, String behavior) {
+        boolean critical = bot.getHealth() < bot.getMaxHealth() * 0.25f;
+        if (critical) {
+            status = "Retreating";
+            combat.reset();
+            bot.setSprinting(true);
+            if (!behavior.equals("STAY") && --repath <= 0) {
+                repath = 10;
+                Vec3 away = bot.position().subtract(target.position()).multiply(1, 0, 1);
+                if (away.lengthSqr() < 0.01) away = new Vec3(1, 0, 0);
+                Vec3 to = bot.position().add(away.normalize().scale(8));
+                bot.getNavigation().moveTo(to.x, to.y, to.z, 1.4);
+            }
+            return;
+        }
+        status = "Fighting " + target.getName().getString();
+        combat.tick(level, target);
+        boolean ranged = combat.usingRanged(target);
+        double d = bot.distanceTo(target);
+        if (behavior.equals("STAY") || (ranged && d < 14 && bot.getSensing().hasLineOfSight(target))) {
+            halt();
+        } else if (--repath <= 0) {
+            repath = 8;
+            bot.setSprinting(d > 6);
+            bot.getNavigation().moveTo(target, 1.25);
+        }
+        jumpIfStuck();
+    }
+
+    private void halt() {
+        bot.setSprinting(false);
+        if (!bot.getNavigation().isDone()) bot.getNavigation().stop();
+        Entity vehicle = bot.getVehicle();
+        if (vehicle instanceof Mob m) m.getNavigation().stop();
+        stuckTicks = 0;
+    }
+
+    private void go(Vec3 to, double speed) {
+        if (--repath <= 0 || bot.getNavigation().isDone()) {
+            repath = 10;
+            if (bot.getVehicle() instanceof Mob m) m.getNavigation().moveTo(to.x, to.y, to.z, speed * 1.2);
+            else bot.getNavigation().moveTo(to.x, to.y, to.z, speed);
+        }
+        jumpIfStuck();
+    }
+
+    private void jumpIfStuck() {
+        if (bot.horizontalCollision && bot.onGround()) bot.getJumpControl().jump();
+        if (++stuckTicks < 40) return;
+        stuckTicks = 0;
+        if (bot.position().distanceToSqr(lastPos) < 0.6) {
+            stuckCount++;
+            bot.getJumpControl().jump();
+            bot.getNavigation().stop();
+            repath = 0;
+            String b = bot.record().settings.behavior();
+            if (stuckCount >= 3 && (b.equals("FOLLOW") || b.equals("COME")) && target == null && BotConfig.get().allowTeleport) {
+                stuckCount = 0;
+                BotManager.bringToOwner(bot.record());
+            }
+        } else stuckCount = 0;
+        lastPos = bot.position();
+    }
+
+    private void escapeHazards(ServerLevel level) {
+        if ((bot.isInLava() || bot.isOnFire()) && bot.tickCount % 10 == 0 && bot.getNavigation().isDone()) {
+            BlockPos safe = BotManager.findSafeSpot(level, bot.blockPosition(), 6);
+            if (safe != null) bot.getMoveControl().setWantedPosition(safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5, 1.4);
+            if (bot.isInLava()) bot.getJumpControl().jump();
+        }
+    }
+
+    private boolean pickup(ServerLevel level, String behavior) {
+        if (bot.tickCount % 5 == 0) drop = BotGear.findDrop(bot, level);
+        if (drop == null || !drop.isAlive()) {
+            drop = null;
+            return false;
+        }
+        if (bot.distanceToSqr(drop) < 2.6) {
+            BotGear.collect(bot, drop);
+            drop = null;
+            return false;
+        }
+        boolean mayWalk = !behavior.equals("STAY") && !behavior.equals("COME");
+        if (!mayWalk) return false;
+        status = "Collecting items";
+        go(drop.position(), 1.15);
+        return true;
+    }
+
+    private void food(ServerLevel level) {
+        if (bot.viewers > 0) return;
+        boolean hurt = bot.getHealth() < bot.getMaxHealth() * 0.6f;
+        boolean hungry = hunger <= 6;
+        if (!hurt && !hungry) {
+            eatTicks = 0;
+            return;
+        }
+        if (target != null && bot.distanceTo(target) < 4) {
+            eatTicks = 0;
+            return;
+        }
+        boolean smart = bot.record().settings.bool("smartFood");
+        boolean critical = bot.getHealth() < bot.getMaxHealth() * 0.35f;
+        // A full bot that is only lightly hurt heals naturally, so smart bots save their food.
+        if (smart && hunger >= 18 && !critical) {
+            eatTicks = 0;
+            return;
+        }
+        int best = -1;
+        int bestScore = Integer.MAX_VALUE;
+        for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
+            ItemStack s = bot.inventory.getItem(i);
+            if (!BotGear.isFood(s) || !s.has(DataComponents.CONSUMABLE)) continue;
+            boolean precious = s.is(Items.GOLDEN_APPLE) || s.is(Items.ENCHANTED_GOLDEN_APPLE);
+            if (smart && precious && !critical) continue;
+            int n = s.get(DataComponents.FOOD).nutrition();
+            int score = smart ? Math.abs(20 - hunger - n) : -n;
+            if (score < bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        if (best < 0) {
+            eatTicks = 0;
+            return;
+        }
+        if (++eatTicks % 6 == 0) bot.playSound(SoundEvents.GENERIC_EAT.value(), 0.6f, 1f);
+        if (eatTicks < 32) return;
+        eatTicks = 0;
+        ItemStack stack = bot.inventory.getItem(best);
+        int nutrition = stack.get(DataComponents.FOOD).nutrition();
+        ItemStack one = stack.split(1);
+        ItemStack rest = one.finishUsingItem(level, bot);
+        if (!rest.isEmpty()) {
+            ItemStack overflow = bot.inventory.addItem(rest);
+            if (!overflow.isEmpty()) bot.spawnAtLocation(level, overflow);
+        }
+        hunger = Math.min(20, hunger + nutrition);
+        bot.heal(nutrition);
+    }
+
+    private void medic(ServerLevel level) {
+        if (healCooldown > 0 || bot.viewers > 0) return;
+        ServerPlayer owner = owner(level);
+        if (owner == null || !owner.isAlive() || owner.getHealth() > owner.getMaxHealth() * 0.6f || bot.distanceTo(owner) > 12) return;
+        for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
+            ItemStack s = bot.inventory.getItem(i);
+            if (s.isEmpty()) continue;
+            PotionContents potion = s.get(DataComponents.POTION_CONTENTS);
+            boolean healing = false, harmful = false;
+            if (potion != null) {
+                for (var effect : potion.getAllEffects()) {
+                    if (effect.getEffect().equals(MobEffects.INSTANT_HEALTH) || effect.getEffect().equals(MobEffects.REGENERATION)) healing = true;
+                    else if (!effect.getEffect().value().isBeneficial()) harmful = true;
+                }
+            }
+            if (s.is(Items.SPLASH_POTION) && healing && !harmful) {
+                ItemStack one = s.split(1);
+                ThrownSplashPotion thrown = new ThrownSplashPotion(level, bot, one.copy());
+                Vec3 to = owner.position().subtract(bot.position());
+                Projectile.spawnProjectileUsingShoot(thrown, level, one, to.x, to.y + to.horizontalDistance() * 0.2, to.z,
+                        (float) Math.clamp(to.length() * 0.12, 0.25, 0.9), 1f);
+                healCooldown = 100;
+                return;
+            }
+            if ((s.is(Items.GOLDEN_APPLE) || s.is(Items.ENCHANTED_GOLDEN_APPLE)) && bot.distanceTo(owner) < 5) {
+                ItemStack one = s.split(1);
+                one.finishUsingItem(level, owner);
+                bot.playSound(SoundEvents.GENERIC_EAT.value(), 0.8f, 1f);
+                healCooldown = 200;
+                return;
+            }
+        }
+    }
+
+    private void trySleep(ServerLevel level) {
+        if (!bot.record().settings.bool("sleep") || level.isBrightOutside() || bot.tickCount % 40 != 0 || bot.isPassenger()) return;
+        BlockPos at = bot.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-8, -2, -8), at.offset(8, 2, 8))) {
+            BlockState state = level.getBlockState(p);
+            if (!state.is(BlockTags.BEDS) || state.getValue(BedBlock.PART) != BedPart.HEAD || state.getValue(BedBlock.OCCUPIED)) continue;
+            if (bot.position().distanceToSqr(Vec3.atCenterOf(p)) < 6) {
+                halt();
+                bot.startSleeping(p.immutable());
+            } else {
+                bot.getNavigation().moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 1.0);
+            }
+            return;
+        }
+    }
+
+    private ServerPlayer owner(ServerLevel level) {
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(bot.record().owner);
+        return p != null && p.level() == level && !p.isSpectator() ? p : null;
+    }
+}
