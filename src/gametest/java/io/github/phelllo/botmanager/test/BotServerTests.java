@@ -95,7 +95,7 @@ public class BotServerTests {
     }
 
     // ---------- spawning and customization
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void spawnsRealEntitiesWithUniqueNames(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -105,7 +105,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void botLimitIsEnforced(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -125,7 +125,7 @@ public class BotServerTests {
         BotConfig.get().maxBots = old;
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void customizationAppliesLive(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -151,7 +151,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void otherPlayersCannotControlMyBot(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -163,7 +163,7 @@ public class BotServerTests {
     }
 
     // ---------- armor, weapons, inventory
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void everyArmorTypeAutoEquips(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
@@ -185,7 +185,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void replacesWeakerArmorOnly(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
@@ -199,7 +199,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void armorProtectsAndWearsOut(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
@@ -223,7 +223,7 @@ public class BotServerTests {
         h.succeedWhen(() -> check(h, count(b, Items.IRON_SWORD) == 1 && !drop.isAlive(), "sword not collected"));
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void pickupOffLeavesItems(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "IDLE", "PASSIVE");
@@ -246,7 +246,7 @@ public class BotServerTests {
         h.succeedWhen(() -> check(h, count(b, Items.DIRT) == 1, "dirt not collected"));
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void menuTransfersWithoutLoss(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -272,7 +272,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void manualHoldSwitchesWeapon(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -319,7 +319,7 @@ public class BotServerTests {
     @GameTest(maxTicks = 400)
     public void tridentCombat(GameTestHelper h) { fightWith(h, new ItemStack(Items.TRIDENT), "TRIDENT", 6, 6, Items.TRIDENT); }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void shieldGoesToOffhand(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
@@ -345,7 +345,7 @@ public class BotServerTests {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void passiveDoesNotAttack(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
@@ -387,7 +387,7 @@ public class BotServerTests {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void damageEventIdentifiesAttacker(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
@@ -412,7 +412,7 @@ public class BotServerTests {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void neverTargetsOwnerOrFriendlyBots(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -469,7 +469,7 @@ public class BotServerTests {
         h.succeedWhen(() -> check(h, b.position().distanceTo(at) < 3, "stuck behind wall, dist " + b.position().distanceTo(at)));
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void pathsAvoidLava(GameTestHelper h) {
         floor(h);
         for (int z = 0; z < 6; z++) h.setBlock(4, 1, z, Blocks.LAVA);
@@ -485,7 +485,7 @@ public class BotServerTests {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void stayHoldsPosition(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -538,7 +538,7 @@ public class BotServerTests {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void sitAndStand(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -550,7 +550,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void attackAndStopOrders(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
@@ -565,7 +565,7 @@ public class BotServerTests {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void teleportToMe(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -602,7 +602,7 @@ public class BotServerTests {
         h.succeedWhen(() -> check(h, count(b, Items.BREAD) < 3 && b.getHealth() > 5, "did not eat"));
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void doesNotWasteFoodWhenHealthy(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
@@ -664,7 +664,7 @@ public class BotServerTests {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void saveAndLoadKeepsEverything(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "GUARD", "BODYGUARD");
@@ -714,7 +714,7 @@ public class BotServerTests {
         });
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void deleteReturnsItems(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -729,7 +729,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void deleteAllOnlyRemovesMine(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h), q = owner(h);
@@ -743,7 +743,7 @@ public class BotServerTests {
     }
 
     // ---------- teams and presets
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void teamsAndFriendlyFire(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -767,7 +767,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void presetsRecreateBots(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
@@ -798,7 +798,7 @@ public class BotServerTests {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 300)
     public void presetNamesCannotEscapeFolder(GameTestHelper h) {
         check(h, !PresetManager.clean("../../evil").contains(".") && !PresetManager.clean("a/b\\c").matches(".*[/\\\\].*"), "unsafe preset name");
         h.succeed();

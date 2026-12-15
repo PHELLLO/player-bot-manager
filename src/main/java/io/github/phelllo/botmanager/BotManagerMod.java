@@ -57,7 +57,7 @@ public class BotManagerMod implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((victim, source, amount) -> BotManager.allowDamage(victim, source.getEntity()));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((victim, source, base, taken, blocked) -> BotManager.onDamage(victim, source.getEntity(), taken));
         ServerLivingEntityEvents.AFTER_DEATH.register((victim, source) -> {
-            BotManager.onDamage(victim, source.getEntity(), 0);
+            BotManager.onKillingBlow(victim, source.getEntity());
             BotManager.onKill(source.getEntity());
         });
     }

@@ -305,7 +305,13 @@ public final class BotManager {
         return false;
     }
 
+    /** Health of bot-hit victims just before the hit, so a killing blow can be counted as damage dealt. */
+    private static final Map<LivingEntity, Float> healthBefore = new WeakHashMap<>();
+
     public static boolean allowDamage(LivingEntity victim, Entity attacker) {
+        if (!victim.level().isClientSide() && (attacker instanceof BotEntity || victim instanceof BotEntity)) {
+            healthBefore.put(victim, victim.getHealth());
+        }
         if (attacker instanceof BotEntity bot && bot.record() != null && !victim.level().isClientSide()) {
             return !isFriendly(bot.record(), victim);
         }
@@ -323,6 +329,11 @@ public final class BotManager {
         if (key != null && attacker instanceof LivingEntity && attacker != victim) {
             grudges.put(key, new Grudge(attacker.getUUID(), victim.level().getServer().getTickCount() + 600));
         }
+    }
+
+    public static void onKillingBlow(LivingEntity victim, Entity attacker) {
+        Float before = healthBefore.remove(victim);
+        onDamage(victim, attacker, before == null ? 0 : before);
     }
 
     public static void onKill(Entity killer) {

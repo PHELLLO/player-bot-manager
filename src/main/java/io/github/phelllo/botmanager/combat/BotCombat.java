@@ -168,7 +168,9 @@ public final class BotCombat {
         double dx = target.getX() - bot.getX();
         double dz = target.getZ() - bot.getZ();
         double dy = target.getY(0.4) - projectile.getY();
-        double arc = Math.sqrt(dx * dx + dz * dz) * (velocity > 2.5 ? 0.09 : 0.16);
+        // Aim above the target by roughly the amount gravity will pull the projectile down.
+        double flight = Math.sqrt(dx * dx + dz * dz) / velocity;
+        double arc = 0.5 * 0.05 * flight * flight * 1.15;
         Projectile.spawnProjectileUsingShoot(projectile, level, weapon, dx, dy + arc, dz, velocity, 2f);
         bot.playSound(weapon.is(Items.TRIDENT) ? SoundEvents.TRIDENT_THROW.value() : SoundEvents.ARROW_SHOOT, 1f, 1f);
     }
