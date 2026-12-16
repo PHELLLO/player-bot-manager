@@ -138,7 +138,7 @@ public class BotClientTests implements FabricClientGameTest {
         });
         ctx.getInput().setCursorPos(at[0], at[1]);
         ctx.waitTicks(3);
-        ctx.getInput().pressMouse(0);
+        ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
         ctx.waitTicks(15);
         System.out.println("CLIENTCHECK clicked " + id);
     }
