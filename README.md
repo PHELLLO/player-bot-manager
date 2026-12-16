@@ -1,1 +1,114 @@
-# player-bot-manager
+# Player Bot Manager
+
+A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, give them skins, armor and weapons, and command them. Press **Right Shift** in game.
+
+## Install
+
+1. You need Minecraft **Java Edition 26.4** (not Bedrock).
+2. Install **Fabric Loader 0.20.1 or newer** for 26.4: https://fabricmc.net/use/installer/
+3. Download **Fabric API for 26.4** (tested with 0.169.3+26.4): https://modrinth.com/mod/fabric-api/versions
+4. Open your mods folder:
+   - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
+   - Mac: `~/Library/Application Support/minecraft/mods`
+   - Linux: `~/.minecraft/mods`
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.0.0.jar`.
+6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
+
+## The menu
+
+The game keeps running while the menu is open. Close it with the red X or Esc. The key can be changed in Options > Controls.
+
+### Home
+All your bots, with face, name, health and status. Search by name, scroll if there are many.
+- **+ Spawn bot** creates a bot next to you.
+- **Delete all** removes all your bots (click twice to confirm).
+- On each bot: **Follow ON/OFF**, **Anger ON/OFF**, **Items** (inventory), **Edit** (customize), **Delete** (click twice). Items of a deleted bot are given back.
+
+### Customize
+Pick a bot with `<` `>`.
+- **Username**: type a name, press Rename.
+- **Skin**: paste a direct link to a 64x64 PNG and press Use URL, or put a PNG in `config/botmanager/skins`, choose it and press Use file. Slim arms switches to the Alex model.
+- **Color**: red/green/blue sliders. Used for the outline.
+- **Appearance**: name tag, colored outline, glowing, particles, size.
+- **Attributes**: max health, speed, base damage, detection range.
+
+### Inventory
+- **Open inventory** shows the bot's armor, hands and 36 slots next to yours. Drag, shift-click and split stacks like a chest.
+- **Weapon**: Auto, Manual (keeps what you put in its hand), or prefer Sword / Axe / Bow / Crossbow / Trident.
+- **Armor and pickup**: auto-equip better armor, auto pickup, what to pick up, pickup radius.
+
+### AI
+- **Commands**: Follow me, Stay here, Come to me, Guard location, Start/Stop patrol, Add patrol point, Clear points, Attack target, Stop attacking, Teleport to me, Sit, Stand, Ride animal, Get off.
+  Guard and Add patrol point use the block you are standing on. Attack target uses the mob you are looking at.
+- **Abilities**: Medic, Loot collector, Smart food, Sleep in a bed at night.
+- **Death and respawn**: on/off, next to you or at a saved spot, keep items.
+- **Statistics**: kills, deaths, damage dealt and received, time alive, health.
+
+### Combat
+- **Passive**: does not look for fights.
+- **Defensive**: attacks what attacks you or the bot.
+- **Aggressive**: attacks hostile mobs in range.
+- **Bodyguard**: protects you and your other bots first.
+- **Anger**: goes after whoever hurt you, in any mode.
+
+Bots never target their owner or friendly bots. They retreat below 25% health.
+
+### Teams
+Type a name and press Create team. Select the team to set its color, friendly fire, cooperation, a combat mode for the whole team, and which bots are in it.
+
+### Presets
+- **Save preset** stores the selected bot with its settings, armor, weapons and items.
+- A saved preset can be spawned as a new bot, loaded onto a bot, deleted, or exported to the clipboard. **Import preset from clipboard** reads one back.
+- **Duplicate this bot** makes a copy.
+
+### Settings
+Bot limit, defaults for new bots, respawn delay, autosave, how often the AI thinks (raise it if you lag), switches for each AI system, name tags, outlines and glow.
+
+## Configuration files
+
+Everything can be changed from the Settings tab. The files are in your Minecraft folder:
+
+| What | Where |
+|---|---|
+| Settings | `config/botmanager/config.json` |
+| Skin PNGs | `config/botmanager/skins/` |
+| Presets | `config/botmanager/presets/` |
+| Bots and teams | saved inside each world |
+
+`config.json` values: `maxBots` (1-200), `detectionRange` (4-64), `followDistance` (2-32), `pickupRadius` (1-32), `respawnDelaySeconds` (0-600), `autoSave`, `autoSaveSeconds` (15-3600), `aiInterval` (2-60 ticks), `aiCombat`, `aiMovement`, `aiPickup`, `aiFood`, `nameTags`, `highlights`, `allowTeleport`. Edit it while the game is closed.
+
+## What was tested
+
+On real Minecraft 26.4 with Fabric Loader 0.20.1 and Fabric API 0.169.3+26.4, using automated tests (see `src/gametest`).
+
+- Spawning, unique names, bot limit, ownership
+- Armor of every vanilla material and the turtle shell: auto-equip, upgrades, protection, durability
+- Sword, axe, bow, crossbow, trident, shield
+- Passive, defensive, bodyguard behavior, anger, retreating, friendly-fire rules
+- Follow, stay, come, patrol, guard, sit/stand, attack/stop, teleport
+- Going around a wall, jumping up a block, sprinting, avoiding lava in pathfinding
+- Inventory shift-click, splitting and restacking; auto pickup; loot collector
+- Eating, not wasting food, medic, riding a saddled pig, sleeping in a bed
+- Death and respawn, with and without keeping items
+- Teams; saving, loading, duplicating and deleting presets
+- Enchanted, renamed and damaged items surviving a save
+- Skins from a PNG file and from a URL
+- In the real game client: Right Shift opens the menu, every tab draws, mouse clicks on Spawn, Follow, Anger, Items and Delete all work
+- Closing a world and opening it again: all bots back with gear and settings, no duplicates
+- 50 bots at once ran in the test world
+
+## Not tested, and known limitations
+
+- **Multiplayer servers are untested.** The mod was built and tested for singleplayer.
+- Not every button and slider was clicked by the automated tests. Many features (teams, presets, combat modes and so on) were tested through the code behind the buttons. Clipboard export/import of presets was not tested end to end.
+- No long play session was run, so there is no memory-leak test over hours. The 50-bot run was on a flat test world; lag on your PC will depend on your hardware.
+- Skins are loaded by each player's own game. File skins only show on a PC that has that PNG.
+- Presets and Duplicate copy the bot's items too, so they create items for free. Treat them as a creative-style feature.
+- A bot throwing a trident keeps its trident; the thrown one cannot be picked up.
+- Bots do not walk through portals. A following bot teleports to you instead.
+- A bot that was riding an animal is off it after you reload the world.
+- Bots have no eating animation, and they sprint but do not sprint-jump like players.
+
+## Build it yourself
+
+Needs JDK 25: `./gradlew build`. The jar appears in `build/libs/`.
