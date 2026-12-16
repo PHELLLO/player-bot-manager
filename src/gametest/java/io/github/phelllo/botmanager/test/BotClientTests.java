@@ -136,6 +136,13 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.waitTicks(80);
             world.getServer().runOnServer(sv -> check(!named(sv, "Nova").entity.isSleeping(), "Nova gets up in the morning"));
 
+            // A skin downloaded from a URL.
+            String url = "url:https://raw.githubusercontent.com/PHELLLO/player-bot-manager/dev/src/gametest/resources/red.png";
+            ctx.runOnClient(mc -> io.github.phelllo.botmanager.client.skin.SkinManager.texture(url));
+            ctx.waitTicks(200);
+            String skinStatus = ctx.computeOnClient(mc -> io.github.phelllo.botmanager.client.skin.SkinManager.status(url));
+            check(skinStatus.equals("Skin loaded"), "skin from a URL loads, got: " + skinStatus);
+
             // Rough load check: 50 bots following the player.
             world.getServer().runOnServer(sv -> {
                 BotConfig.get().maxBots = 100;
