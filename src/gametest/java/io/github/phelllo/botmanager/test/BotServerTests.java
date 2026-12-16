@@ -469,6 +469,30 @@ public class BotServerTests {
         h.succeedWhen(() -> check(h, b.position().distanceTo(at) < 3, "stuck behind wall, dist " + b.position().distanceTo(at)));
     }
 
+    @GameTest(maxTicks = 400)
+    public void jumpsUpOneBlock(GameTestHelper h) {
+        floor(h);
+        for (int x = 4; x < 8; x++) for (int z = 0; z < 8; z++) h.setBlock(x, 2, z, Blocks.STONE);
+        ServerPlayer p = owner(h);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 3, 1.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        double top = h.absoluteVec(new Vec3(0, 3, 0)).y;
+        h.succeedWhen(() -> check(h, b.getY() >= top - 0.05 && b.onGround(), "did not get up the step, y " + b.getY()));
+    }
+
+    @GameTest(maxTicks = 300)
+    public void sprintsWhenFarBehind(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 7.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        h.succeedWhen(() -> check(h, b.isSprinting(), "not sprinting"));
+    }
+
     @GameTest(maxTicks = 300)
     public void pathsAvoidLava(GameTestHelper h) {
         floor(h);

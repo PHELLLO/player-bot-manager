@@ -118,11 +118,38 @@ public class BotClientTests implements FabricClientGameTest {
             System.out.println("CLIENTCHECK ok: bots survived closing and reopening the world");
             ctx.takeScreenshot("11-after-reopen");
 
+            // Sleeping: a bed next to Nova, at night.
+            world.getServer().runOnServer(sv -> {
+                BotRecord r = named(sv, "Nova");
+                var level = sv.overworld();
+                var foot = r.entity.blockPosition().east();
+                var bed = net.minecraft.world.level.block.Blocks.BED.red().defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST);
+                level.setBlock(foot, bed, 18);
+                level.setBlock(foot.east(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 18);
+                r.settings.set("sleep", "true");
+            });
+            world.getServer().runCommand("time set midnight");
+            ctx.waitTicks(400);
+            world.getServer().runOnServer(sv -> check(named(sv, "Nova").entity.isSleeping(), "Nova sleeps in a bed at night"));
+            world.getServer().runCommand("time set noon");
+            ctx.waitTicks(80);
+            world.getServer().runOnServer(sv -> check(!named(sv, "Nova").entity.isSleeping(), "Nova gets up in the morning"));
+
+            // Rough load check: 50 bots following the player.
+            world.getServer().runOnServer(sv -> {
+                BotConfig.get().maxBots = 100;
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                while (count(sv) < 50) BotManager.setBehavior(BotManager.spawn(p, null), "FOLLOW");
+            });
+            ctx.waitTicks(300);
+            world.getServer().runOnServer(sv -> System.out.println("CLIENTCHECK 50 bots, average server tick ms: " + sv.getAverageTickTimeNanos() / 1e6));
+
             ctx.getInput().pressKey(InputConstants.KEY_RSHIFT);
             ctx.waitForScreen(BotManagerScreen.class);
             ctx.waitTicks(30);
             click(ctx, "deleteAll");
-            check(world.getServer().computeOnServer(sv -> count(sv)) == 5, "one click on Delete all deletes nothing");
+            check(world.getServer().computeOnServer(sv -> count(sv)) == 50, "one click on Delete all deletes nothing");
             click(ctx, "deleteAll");
             check(world.getServer().computeOnServer(sv -> count(sv)) == 0, "second click on Delete all deletes the bots");
         }
