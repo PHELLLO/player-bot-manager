@@ -1,0 +1,4 @@
+c:net.minecraft.client.renderer.entity.LivingEntityRenderer
+p:net.minecraft.client.renderer.entity.player.AvatarRenderer
+p:net.minecraft.client.renderer.texture.UvMapping
+p:net.minecraft.client.renderer.texture.Base64TextureProvider2d
