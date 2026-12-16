@@ -15,7 +15,11 @@ if [ -s ci/probe.txt ]; then
   echo "$jar" > ci-out/jars.txt
   cp_=$(echo "$jar" | paste -sd:)
   while read -r c; do
-    [ -n "$c" ] && javap -classpath "$cp_" "$c"
+    case "$c" in
+      "") ;;
+      ls:*) for j in $jar; do unzip -l "$j" 2>/dev/null | grep -F "${c#ls:}" | awk '{print $4}'; done | sort -u ;;
+      *) javap -classpath "$cp_" "$c" ;;
+    esac
   done < ci/probe.txt > ci-out/api.txt 2>&1
 fi
 [ -x ci/test.sh ] && [ $status = 0 ] && ci/test.sh

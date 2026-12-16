@@ -1,0 +1,13 @@
+ls:net/minecraft/client/renderer/texture/
+net.minecraft.client.gui.components.events.ContainerEventHandler
+net.minecraft.client.gui.components.events.GuiEventListener
+net.minecraft.client.renderer.texture.SkinTextureDownloader
+net.minecraft.client.renderer.texture.TextureManager
+net.minecraft.client.renderer.texture.TextureProvider
+net.minecraft.client.renderer.texture.AbstractTexture
+net.minecraft.client.renderer.entity.EntityRenderers
+net.minecraft.client.renderer.entity.EntityRenderDispatcher
+net.minecraft.client.MouseHandler
+com.mojang.blaze3d.platform.Window
+net.minecraft.client.gui.components.AbstractWidget
+net.minecraft.client.Options
