@@ -740,6 +740,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        System.out.println("CLICKDEBUG " + event.x() + "," + event.y() + " " + event);
         if (super.mouseClicked(event, doubleClick)) return true;
         setFocused(null);
         if (!event.isLeftMouse()) return false;

@@ -132,8 +132,9 @@ public class BotClientTests implements FabricClientGameTest {
         double[] at = ctx.computeOnClient(mc -> {
             int[] c = mc.gui.screen() instanceof BotManagerScreen s ? s.controlCenter(id) : null;
             if (c == null) throw new AssertionError("no visible button " + id);
-            double scale = mc.getWindow().getGuiScale();
-            return new double[]{c[0] * scale, c[1] * scale};
+            var w = mc.getWindow();
+            System.out.println("CLIENTCHECK " + id + " at " + c[0] + "," + c[1] + " screen " + w.getScreenWidth() + "x" + w.getScreenHeight() + " scaled " + w.getGuiScaledWidth() + "x" + w.getGuiScaledHeight() + " scale " + w.getGuiScale());
+            return new double[]{c[0] * (double) w.getScreenWidth() / w.getGuiScaledWidth(), c[1] * (double) w.getScreenHeight() / w.getGuiScaledHeight()};
         });
         ctx.getInput().setCursorPos(at[0], at[1]);
         ctx.waitTicks(3);
