@@ -1,4 +1,0 @@
-com.mojang.blaze3d.platform.InputConstants$Type
-com.mojang.blaze3d.platform.InputConstants
-net.minecraft.client.KeyMapping
-net.minecraft.client.gui.components.EditBox

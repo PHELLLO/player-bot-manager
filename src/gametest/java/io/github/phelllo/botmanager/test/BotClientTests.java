@@ -7,6 +7,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.MinecraftServer;
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.phelllo.botmanager.client.gui.BotInventoryScreen;
+import io.github.phelllo.botmanager.client.gui.BotManagerScreen;
+import io.github.phelllo.botmanager.inventory.BotMenu;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -42,6 +46,34 @@ public class BotClientTests implements FabricClientGameTest {
             world.getServer().runOnServer(BotClientTests::lineup);
             ctx.waitTicks(100);
             ctx.takeScreenshot("01-bots");
+
+            // Open the manager with the real Right Shift key and visit every tab.
+            ctx.getInput().pressKey(InputConstants.KEY_RSHIFT);
+            ctx.waitForScreen(BotManagerScreen.class);
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("02-home");
+            int n = 3;
+            for (BotManagerScreen.Tab tab : BotManagerScreen.Tab.values()) {
+                if (tab == BotManagerScreen.Tab.HOME) continue;
+                ctx.runOnClient(mc -> BotManagerScreen.openTab(tab));
+                ctx.waitTicks(25);
+                ctx.takeScreenshot(String.format("%02d-%s", n++, tab.name().toLowerCase()));
+            }
+            ctx.runOnClient(mc -> mc.gui.setScreen(null));
+            ctx.waitTicks(5);
+            world.getServer().runOnServer(server -> {
+                ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+                p.getInventory().setItem(0, new ItemStack(Items.GOLDEN_APPLE, 8));
+                p.getInventory().setItem(1, new ItemStack(Items.IRON_SWORD));
+                BotRecord r = BotManager.ownedBy(server, p.getUUID()).get(0);
+                r.entity.inventory.setItem(0, new ItemStack(Items.COOKED_BEEF, 32));
+                r.entity.inventory.setItem(1, new ItemStack(Items.ARROW, 64));
+                r.entity.inventory.setItem(2, new ItemStack(Items.BOW));
+                BotMenu.open(p, r.entity);
+            });
+            ctx.waitForScreen(BotInventoryScreen.class);
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("10-bot-inventory");
         }
     }
 

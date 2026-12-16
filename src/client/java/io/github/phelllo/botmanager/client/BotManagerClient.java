@@ -31,7 +31,7 @@ public class BotManagerClient implements ClientModInitializer {
         MenuScreens.ScreenConstructor<BotMenu, BotInventoryScreen> screen = BotInventoryScreen::new;
         Registry.register(BuiltInClientRegistries.MENU_SCREEN, id, screen);
 
-        OPEN_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.botmanager.open", InputConstants.Type.KEYSYM,
+        OPEN_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.botmanager.open", InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_RSHIFT, KeyMapping.Category.register(Identifier.fromNamespaceAndPath(BotManagerMod.ID, "main"))));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (OPEN_KEY.consumeClick()) {
