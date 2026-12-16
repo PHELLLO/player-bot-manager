@@ -1,0 +1,74 @@
+package io.github.phelllo.botmanager.test;
+
+import io.github.phelllo.botmanager.config.BotConfig;
+import io.github.phelllo.botmanager.world.BotManager;
+import io.github.phelllo.botmanager.world.BotRecord;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+
+/** Boots the real client, spawns bots and takes screenshots of them. */
+@SuppressWarnings("UnstableApiUsage")
+public class BotClientTests implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        try {
+            Path skins = BotConfig.dir().resolve("skins");
+            Files.createDirectories(skins);
+            for (String f : new String[]{"purple.png", "red.png"}) {
+                try (InputStream in = getClass().getResourceAsStream("/" + f)) {
+                    Files.copy(in, skins.resolve(f), StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+
+        try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
+            ctx.waitTicks(40);
+            world.getServer().runCommand("time set noon");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 12");
+            ctx.waitTicks(10);
+            world.getServer().runOnServer(BotClientTests::lineup);
+            ctx.waitTicks(100);
+            ctx.takeScreenshot("01-bots");
+        }
+    }
+
+    static void lineup(MinecraftServer server) {
+        ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+        String[] names = {"Nova", "Blaze", "Titan", "Luna"};
+        String[] skins = {"file:purple.png", "file:red.png", "", "file:purple.png"};
+        ItemStack[][] gear = {
+                {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD)},
+                {ItemStack.EMPTY, new ItemStack(Items.GOLDEN_CHESTPLATE), ItemStack.EMPTY, new ItemStack(Items.GOLDEN_BOOTS), new ItemStack(Items.BOW), ItemStack.EMPTY},
+                {new ItemStack(Items.NETHERITE_HELMET), new ItemStack(Items.NETHERITE_CHESTPLATE), new ItemStack(Items.NETHERITE_LEGGINGS), new ItemStack(Items.NETHERITE_BOOTS), new ItemStack(Items.IRON_AXE), ItemStack.EMPTY},
+                {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.TRIDENT), ItemStack.EMPTY}};
+        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
+        for (int i = 0; i < 4; i++) {
+            BotRecord r = BotManager.spawn(p, null);
+            r.settings.set("name", names[i]);
+            r.settings.set("skin", skins[i]);
+            r.settings.set("combat", "PASSIVE");
+            r.settings.set("autoPickup", "false");
+            r.settings.set("slim", String.valueOf(i == 3));
+            if (i == 3) { r.settings.set("highlight", "true"); r.settings.set("color", String.valueOf(0xEC4899)); }
+            BotManager.setBehavior(r, "STAY");
+            for (int s = 0; s < 6; s++) r.entity.setItemSlot(slots[s], gear[i][s].copy());
+            r.entity.snapTo(p.getX() + 2.7 - i * 1.8, p.getY(), p.getZ() + 4.2, 180, 0);
+            r.entity.setYHeadRot(180);
+            r.entity.setYBodyRot(180);
+            r.entity.applySettings();
+        }
+    }
+}

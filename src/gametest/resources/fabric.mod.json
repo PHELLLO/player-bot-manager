@@ -5,6 +5,7 @@
   "name": "Player Bot Manager tests",
   "environment": "*",
   "entrypoints": {
-    "fabric-gametest": ["io.github.phelllo.botmanager.test.BotServerTests"]
+    "fabric-gametest": ["io.github.phelllo.botmanager.test.BotServerTests"],
+    "fabric-client-gametest": ["io.github.phelllo.botmanager.test.BotClientTests"]
   }
 }
