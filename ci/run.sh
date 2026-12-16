@@ -19,6 +19,7 @@ if [ -s ci/probe.txt ]; then
       "") ;;
       ls:*) for j in $jar; do unzip -l "$j" 2>/dev/null | grep -F "${c#ls:}" | awk '{print $4}'; done | sort -u ;;
       p:*) javap -p -classpath "$cp_" "${c#p:}" ;;
+      c:*) javap -c -p -classpath "$cp_" "${c#c:}" | awk '/ (submit|getRenderType)\(/,/^$/' ;;
       *) javap -classpath "$cp_" "$c" ;;
     esac
   done < ci/probe.txt > ci-out/api.txt 2>&1
