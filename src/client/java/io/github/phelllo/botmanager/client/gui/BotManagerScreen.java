@@ -87,7 +87,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         b.setMaxLength(max);
         b.setHint(Component.literal(hint));
         if (old != null) b.setValue(old.getValue());
-        b.visible = false;
+        b.setVisible(false);
         return addRenderableWidget(b);
     }
 
@@ -106,7 +106,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         hits.clear();
-        for (EditBox b : List.of(search, name, url, teamName, presetName)) b.visible = false;
+        for (EditBox b : List.of(search, name, url, teamName, presetName)) b.setVisible(false);
         float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f);
         open = 1 - (1 - open) * (1 - open);
         g.fill(0, 0, width, height, Ui.mix(0x00000000, 0x90000000, open));
@@ -243,7 +243,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         b.setX(x);
         b.setY(y);
         b.setWidth(w);
-        b.visible = y >= cy - 2 && y + 16 <= cy + ch + 2;
+        b.setVisible(y >= cy - 2 && y + 16 <= cy + ch + 2);
     }
 
     private void set(CompoundTag b, String key, Object value) {
@@ -784,7 +784,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        boolean typing = getFocused() instanceof EditBox box && box.isFocused() && box.visible;
+        boolean typing = getFocused() instanceof EditBox box && box.isFocused() && box.isVisible();
         if (!typing && BotManagerClient.OPEN_KEY.matches(event)) {
             onClose();
             return true;
