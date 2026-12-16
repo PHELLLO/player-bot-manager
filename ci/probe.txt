@@ -1,6 +1,2 @@
-p:net.minecraft.client.renderer.entity.EntityRenderers
-net.minecraft.client.renderer.entity.EntityRendererProvider
-net.minecraft.core.registries.Registries
-net.minecraft.core.registries.BuiltInRegistries
-ls:ClientRegistries
-ls:net/minecraft/client/registries
+net.minecraft.client.core.registries.BuiltInClientRegistries
+net.minecraft.client.core.registries.ClientRegistries
