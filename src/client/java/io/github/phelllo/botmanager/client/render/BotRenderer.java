@@ -17,6 +17,7 @@ import net.minecraft.resources.Identifier;
 
 /** Draws a bot with the real player model (wide or slim), armor, held items and its custom skin. */
 public class BotRenderer extends HumanoidMobRenderer<BotEntity, AvatarRenderState, PlayerModel> {
+    private static final java.util.Set<Identifier> DBG = new java.util.HashSet<>();
     private final PlayerModel wide;
     private final PlayerModel slim;
 
@@ -56,6 +57,10 @@ public class BotRenderer extends HumanoidMobRenderer<BotEntity, AvatarRenderStat
     @Override
     public Identifier getTextureLocation(AvatarRenderState state) {
         Identifier t = ((BotRenderState) state).texture;
+        if (DBG.add(t)) {
+            System.out.println("BOTDEBUG getTextureLocation -> " + t + " handle=" + net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(t));
+            new Throwable("BOTDEBUG stack").printStackTrace(System.out);
+        }
         return t != null ? t : SkinManager.texture("");
     }
 }
