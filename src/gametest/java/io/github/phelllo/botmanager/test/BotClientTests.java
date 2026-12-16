@@ -6,6 +6,7 @@ import io.github.phelllo.botmanager.world.BotRecord;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.server.MinecraftServer;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.phelllo.botmanager.client.gui.BotInventoryScreen;
@@ -38,7 +39,9 @@ public class BotClientTests implements FabricClientGameTest {
             throw new RuntimeException(e);
         }
 
+        TestWorldSave save;
         try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
+            save = world.getWorldSave();
             ctx.waitTicks(40);
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("tp @a ~ ~ ~ 0 12");
@@ -59,6 +62,25 @@ public class BotClientTests implements FabricClientGameTest {
                 ctx.waitTicks(25);
                 ctx.takeScreenshot(String.format("%02d-%s", n++, tab.name().toLowerCase()));
             }
+            // Press the real buttons with the mouse and check what the server did.
+            String nova = world.getServer().computeOnServer(sv -> named(sv, "Nova").id.toString());
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.HOME));
+            ctx.waitTicks(10);
+            click(ctx, "anger:" + nova);
+            boolean angerAfter = world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.bool("anger"));
+            check(!angerAfter, "Anger button turns anger off");
+            click(ctx, "follow:" + nova);
+            String behavior = world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.str("behavior"));
+            check(behavior.equals("FOLLOW"), "Follow button sets FOLLOW, got " + behavior);
+            click(ctx, "follow:" + nova);
+            behavior = world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.str("behavior"));
+            check(behavior.equals("STAY"), "Follow button again sets STAY, got " + behavior);
+            click(ctx, "spawn");
+            check(world.getServer().computeOnServer(sv -> count(sv)) == 5, "Spawn button adds a bot");
+            click(ctx, "inv:" + nova);
+            ctx.waitForScreen(BotInventoryScreen.class);
+            ctx.runOnClient(mc -> mc.player.closeContainer());
+            ctx.waitTicks(10);
             ctx.runOnClient(mc -> mc.gui.setScreen(null));
             ctx.waitTicks(5);
             world.getServer().runOnServer(server -> {
@@ -74,7 +96,66 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.waitForScreen(BotInventoryScreen.class);
             ctx.waitTicks(30);
             ctx.takeScreenshot("10-bot-inventory");
+            ctx.runOnClient(mc -> mc.player.closeContainer());
+            ctx.waitTicks(20);
         }
+
+        // Leave the world completely, then open the same save again.
+        try (TestSingleplayerContext world = save.open()) {
+            ctx.waitTicks(120);
+            world.getServer().runOnServer(sv -> {
+                check(count(sv) == 5, "5 bot records after reopening, got " + count(sv));
+                int entities = 0;
+                for (net.minecraft.world.entity.Entity e : sv.overworld().getAllEntities())
+                    if (e instanceof io.github.phelllo.botmanager.entity.BotEntity) entities++;
+                check(entities == 5, "exactly 5 bot entities after reopening, got " + entities);
+                BotRecord r = named(sv, "Nova");
+                check(r.entity != null, "Nova is back in the world");
+                check(r.entity.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET), "Nova kept her helmet");
+                check(r.settings.str("skin").equals("file:purple.png"), "Nova kept her skin");
+                check(!r.settings.bool("anger"), "Nova kept anger off");
+            });
+            System.out.println("CLIENTCHECK ok: bots survived closing and reopening the world");
+            ctx.takeScreenshot("11-after-reopen");
+
+            ctx.getInput().pressKey(InputConstants.KEY_RSHIFT);
+            ctx.waitForScreen(BotManagerScreen.class);
+            ctx.waitTicks(30);
+            click(ctx, "deleteAll");
+            check(world.getServer().computeOnServer(sv -> count(sv)) == 5, "one click on Delete all deletes nothing");
+            click(ctx, "deleteAll");
+            check(world.getServer().computeOnServer(sv -> count(sv)) == 0, "second click on Delete all deletes the bots");
+        }
+    }
+
+    static void click(ClientGameTestContext ctx, String id) {
+        double[] at = ctx.computeOnClient(mc -> {
+            int[] c = mc.gui.screen() instanceof BotManagerScreen s ? s.controlCenter(id) : null;
+            if (c == null) throw new AssertionError("no visible button " + id);
+            double scale = mc.getWindow().getGuiScale();
+            return new double[]{c[0] * scale, c[1] * scale};
+        });
+        ctx.getInput().setCursorPos(at[0], at[1]);
+        ctx.waitTicks(3);
+        ctx.getInput().pressMouse(0);
+        ctx.waitTicks(15);
+        System.out.println("CLIENTCHECK clicked " + id);
+    }
+
+    static void check(boolean ok, String what) {
+        if (!ok) throw new AssertionError(what);
+        System.out.println("CLIENTCHECK ok: " + what);
+    }
+
+    static BotRecord named(MinecraftServer server, String name) {
+        ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+        for (BotRecord r : BotManager.ownedBy(server, p.getUUID()))
+            if (r.settings.str("name").equals(name)) return r;
+        throw new AssertionError("no bot named " + name);
+    }
+
+    static int count(MinecraftServer server) {
+        return BotManager.ownedBy(server, server.getPlayerList().getPlayers().get(0).getUUID()).size();
     }
 
     static void lineup(MinecraftServer server) {

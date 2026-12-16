@@ -732,6 +732,12 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         super.mouseMoved(x, y);
     }
 
+    /** Screen position of a visible control, used by the automated client tests to click it for real. */
+    public int[] controlCenter(String id) {
+        for (Hit h : hits) if (h.id.equals(id)) return new int[]{h.x + h.w / 2, h.y + h.h / 2};
+        return null;
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
