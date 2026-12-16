@@ -26,6 +26,7 @@ import java.util.UUID;
 public final class BotActions {
     public static void handle(ServerPlayer player, CompoundTag in) {
         String message = run(player, in);
+        if (!in.getStringOr("action", "").equals("refresh")) System.out.println("CLICKDEBUG server " + in + " -> " + message);
         if (ServerPlayNetworking.canSend(player, BotNet.State.TYPE)) {
             ServerPlayNetworking.send(player, new BotNet.State(state(player, message)));
         }
