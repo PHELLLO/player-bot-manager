@@ -1,0 +1,794 @@
+package io.github.phelllo.botmanager.client.gui;
+
+import io.github.phelllo.botmanager.client.BotManagerClient;
+import io.github.phelllo.botmanager.client.skin.SkinManager;
+import io.github.phelllo.botmanager.config.BotConfig;
+import io.github.phelllo.botmanager.preset.PresetManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+
+import java.nio.file.Files;
+import java.util.*;
+import java.util.function.Consumer;
+
+/** The Player Manager (Right Shift). Eight tabs, drawn by hand in a dark client-style theme. */
+public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
+    public enum Tab {
+        HOME("Home", "⌂"), CUSTOMIZE("Customize", "✎"), INVENTORY("Inventory", "▣"), AI("AI", "⚙"),
+        COMBAT("Combat", "⚔"), TEAMS("Teams", "⚑"), PRESETS("Presets", "★"), SETTINGS("Settings", "☰");
+        final String label, icon;
+        Tab(String label, String icon) { this.label = label; this.icon = icon; }
+    }
+
+    private static Tab tab = Tab.HOME;
+    private static String selected = "";
+    private static String selectedTeam = "";
+
+    private int px, py, pw, ph;           // panel
+    private int cx, cy, cw, ch;           // scrollable content area
+    private int scroll, contentHeight;
+    private int mouseX, mouseY;
+    private int ticks;
+    private final long openedAt = System.currentTimeMillis();
+    private final List<Hit> hits = new ArrayList<>();
+    private final Map<String, Float> hover = new HashMap<>();
+    private Hit dragging;
+    private double dragValue;
+    private String armed = "";            // id of a destructive button waiting for its confirming click
+    private long armedUntil;
+    private EditBox search, name, url, teamName, presetName;
+    private String boundBot = "";
+    private int fileIndex;
+
+    private record Hit(String id, int x, int y, int w, int h, Runnable click, double min, double max, Consumer<Double> slide) {
+        boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+    }
+
+    public BotManagerScreen() {
+        super(Component.literal("Player Bot Manager"));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    public static void openTab(Tab t) {
+        tab = t;
+    }
+
+    @Override
+    protected void init() {
+        pw = Math.min(width - 12, 520);
+        ph = Math.min(height - 12, 310);
+        px = (width - pw) / 2;
+        py = (height - ph) / 2;
+        cx = px + 98;
+        cy = py + 28;
+        cw = pw - 104;
+        ch = ph - 46;
+        search = box(search, "Search bots...", 64);
+        name = box(name, "Bot name", 32);
+        url = box(url, "https://.../skin.png", 500);
+        teamName = box(teamName, "Team name", 32);
+        presetName = box(presetName, "Preset name", 48);
+        ClientState.send("refresh", null, null, null);
+    }
+
+    private EditBox box(EditBox old, String hint, int max) {
+        EditBox b = new EditBox(font, 0, 0, 100, 16, Component.literal(hint));
+        b.setMaxLength(max);
+        b.setHint(Component.literal(hint));
+        if (old != null) b.setValue(old.getValue());
+        b.visible = false;
+        return addRenderableWidget(b);
+    }
+
+    @Override
+    public void tick() {
+        if (++ticks % 10 == 0) ClientState.send("refresh", null, null, null);
+    }
+
+    private CompoundTag bot() {
+        for (CompoundTag b : ClientState.bots) if (b.getStringOr("id", "").equals(selected)) return b;
+        if (ClientState.bots.isEmpty()) return null;
+        selected = ClientState.bots.get(0).getStringOr("id", "");
+        return ClientState.bots.get(0);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        hits.clear();
+        for (EditBox b : List.of(search, name, url, teamName, presetName)) b.visible = false;
+        float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f);
+        open = 1 - (1 - open) * (1 - open);
+        g.fill(0, 0, width, height, Ui.mix(0x00000000, 0x90000000, open));
+        int slide = (int) ((1 - open) * 10);
+        Ui.rounded(g, px - 1, py - 1 + slide, pw + 2, ph + 2, 7, Ui.mix(Ui.PURPLE, Ui.BLUE, 0.5f));
+        Ui.rounded(g, px, py + slide, pw, ph, 6, Ui.BG);
+        Ui.rounded(g, px + 4, py + 4 + slide, 90, ph - 8, 5, Ui.PANEL);
+
+        g.text(font, "PLAYER BOT", px + 14, py + 12 + slide, Ui.PURPLE, false);
+        g.text(font, "MANAGER", px + 14, py + 22 + slide, Ui.BLUE, false);
+        int ty = py + 40;
+        int th = Math.min(25, (ph - 48) / 8);
+        for (Tab t : Tab.values()) {
+            String id = "tab:" + t;
+            float h = anim(id, px + 8, ty, 82, th - 3);
+            boolean on = t == tab;
+            Ui.rounded(g, px + 8, ty, 82, th - 3, 4, on ? Ui.PURPLE : Ui.mix(Ui.PANEL, Ui.FIELD_HOVER, h));
+            if (on) g.fill(px + 8, ty + 4, px + 10, ty + th - 7, Ui.BLUE);
+            g.text(font, t.icon, px + 15, ty + (th - 11) / 2, on ? 0xFFFFFFFF : Ui.BLUE, false);
+            g.text(font, t.label, px + 28, ty + (th - 11) / 2, on ? 0xFFFFFFFF : Ui.mix(Ui.DIM, Ui.TEXT, h), false);
+            hits.add(new Hit(id, px + 8, ty, 82, th - 3, () -> { tab = t; scroll = 0; armed = ""; setFocused(null); }, 0, 0, null));
+            ty += th;
+        }
+
+        g.text(font, tab.label.toUpperCase(Locale.ROOT), cx + 2, py + 11 + slide, Ui.TEXT, false);
+        button(g, "close", "✕", px + pw - 24, py + 6, 18, 17, Ui.RED, this::onClose);
+
+        int firstContentHit = hits.size();
+        g.enableScissor(cx, cy, cx + cw, cy + ch);
+        int y = cy - scroll;
+        int end = switch (tab) {
+            case HOME -> home(g, y);
+            case CUSTOMIZE -> customize(g, y);
+            case INVENTORY -> inventory(g, y);
+            case AI -> ai(g, y);
+            case COMBAT -> combat(g, y);
+            case TEAMS -> teams(g, y);
+            case PRESETS -> presets(g, y);
+            case SETTINGS -> settings(g, y);
+        };
+        g.disableScissor();
+        contentHeight = end - y;
+        scroll = Math.clamp(scroll, 0, Math.max(0, contentHeight - ch));
+        // Controls scrolled out of view must not react to clicks.
+        hits.subList(firstContentHit, hits.size()).removeIf(hit -> hit.y + hit.h <= cy || hit.y >= cy + ch);
+        if (contentHeight > ch) {
+            int bar = Math.max(16, ch * ch / contentHeight);
+            int by = cy + (ch - bar) * scroll / (contentHeight - ch);
+            Ui.rounded(g, px + pw - 5, by, 3, bar, 1, Ui.PURPLE);
+        }
+        if (System.currentTimeMillis() < ClientState.messageUntil) {
+            String m = font.width(ClientState.message) > cw ? font.plainSubstrByWidth(ClientState.message, cw - 10) + "..." : ClientState.message;
+            g.text(font, m, cx + 2, py + ph - 13, Ui.GREEN, false);
+        }
+        super.extractRenderState(g);
+    }
+
+    // ------------------------------------------------------------ widgets
+
+    private float anim(String id, int x, int y, int w, int h) {
+        boolean over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        float v = hover.getOrDefault(id, 0f);
+        v += ((over ? 1f : 0f) - v) * 0.35f;
+        hover.put(id, v);
+        return v;
+    }
+
+    private void button(GuiGraphicsExtractor g, String id, String label, int x, int y, int w, int h, int color, Runnable click) {
+        float t = anim(id, x, y, w, h);
+        int grow = t > 0.6f ? 1 : 0;
+        Ui.rounded(g, x - grow, y - grow, w + grow * 2, h + grow * 2, 4, Ui.mix(color, 0xFFFFFFFF, t * 0.18f));
+        String s = font.width(label) > w - 4 ? font.plainSubstrByWidth(label, w - 4) : label;
+        g.text(font, s, x + (w - font.width(s)) / 2, y + (h - 8) / 2, 0xFFFFFFFF, false);
+        hits.add(new Hit(id, x, y, w, h, click, 0, 0, null));
+    }
+
+    /** A red button that must be clicked twice within three seconds. */
+    private void danger(GuiGraphicsExtractor g, String id, String label, int x, int y, int w, int h, Runnable confirmed) {
+        boolean waiting = armed.equals(id) && System.currentTimeMillis() < armedUntil;
+        button(g, id, waiting ? "Sure?" : label, x, y, w, h, waiting ? Ui.RED_HOVER : Ui.RED, () -> {
+            if (waiting) {
+                armed = "";
+                confirmed.run();
+            } else {
+                armed = id;
+                armedUntil = System.currentTimeMillis() + 3000;
+            }
+        });
+    }
+
+    private int toggle(GuiGraphicsExtractor g, String id, String label, boolean on, int y, Consumer<Boolean> change) {
+        float t = anim(id, cx, y, cw - 8, 20);
+        Ui.rounded(g, cx, y, cw - 8, 20, 4, Ui.mix(Ui.CARD, Ui.FIELD, t));
+        g.text(font, label, cx + 8, y + 6, Ui.TEXT, false);
+        int sx = cx + cw - 8 - 34;
+        Ui.rounded(g, sx, y + 4, 26, 12, 6, on ? Ui.GREEN : 0xFF4B5563);
+        Ui.rounded(g, sx + (on ? 15 : 1), y + 5, 10, 10, 5, 0xFFFFFFFF);
+        hits.add(new Hit(id, cx, y, cw - 8, 20, () -> change.accept(!on), 0, 0, null));
+        return y + 24;
+    }
+
+    private int slider(GuiGraphicsExtractor g, String id, String label, double value, double min, double max, String format, int color, int y, Consumer<Double> commit) {
+        double shown = dragging != null && dragging.id.equals(id) ? dragValue : value;
+        Ui.rounded(g, cx, y, cw - 8, 30, 4, Ui.CARD);
+        g.text(font, label, cx + 8, y + 5, Ui.TEXT, false);
+        String text = String.format(Locale.ROOT, format, shown);
+        g.text(font, text, cx + cw - 16 - font.width(text), y + 5, Ui.DIM, false);
+        int tx = cx + 8, tw = cw - 24, tyy = y + 19;
+        Ui.rounded(g, tx, tyy, tw, 4, 2, Ui.FIELD);
+        double f = Math.clamp((shown - min) / (max - min), 0, 1);
+        Ui.rounded(g, tx, tyy, Math.max(4, (int) (tw * f)), 4, 2, color);
+        float t = anim(id, cx, y, cw - 8, 30);
+        int knob = 8 + (t > 0.5f ? 2 : 0);
+        Ui.rounded(g, tx + (int) ((tw - 8) * f) - (knob - 8) / 2, tyy + 2 - knob / 2, knob, knob, knob / 2, 0xFFFFFFFF);
+        hits.add(new Hit(id, tx, y + 13, tw, 16, null, min, max, commit));
+        return y + 34;
+    }
+
+    private int heading(GuiGraphicsExtractor g, String text, int y) {
+        g.text(font, text, cx + 2, y + 5, Ui.BLUE, false);
+        g.fill(cx + 8 + font.width(text), y + 9, cx + cw - 8, y + 10, Ui.FIELD);
+        return y + 19;
+    }
+
+    private int note(GuiGraphicsExtractor g, String text, int y) {
+        for (var line : font.split(Component.literal(text), cw - 12)) {
+            g.text(font, line, cx + 3, y + 1, Ui.DIM, false);
+            y += 10;
+        }
+        return y + 4;
+    }
+
+    private void place(EditBox b, int x, int y, int w) {
+        b.setX(x);
+        b.setY(y);
+        b.setWidth(w);
+        b.visible = y >= cy - 2 && y + 16 <= cy + ch + 2;
+    }
+
+    private void set(CompoundTag b, String key, Object value) {
+        ClientState.send("set", b.getStringOr("id", ""), key, String.valueOf(value));
+        CompoundTag s = b.getCompoundOrEmpty("settings");
+        // Show the change immediately; the server's reply confirms it a moment later.
+        if (value instanceof Boolean v) s.putBoolean(key, v);
+    }
+
+    private static String fmt(double v) {
+        return String.format(Locale.ROOT, "%.2f", v);
+    }
+
+    /** Row for choosing which bot the current tab edits. Returns null (and explains) if there are none. */
+    private CompoundTag picker(GuiGraphicsExtractor g, int y) {
+        CompoundTag b = bot();
+        if (b == null) {
+            note(g, "You don't have any bots yet. Go to Home and press + to spawn one.", y + 6);
+            return null;
+        }
+        Ui.rounded(g, cx, y, cw - 8, 22, 4, Ui.CARD);
+        String n = b.getCompoundOrEmpty("settings").getStringOr("name", "?");
+        face(g, b, cx + 30, y + 3, 16);
+        g.text(font, n, cx + 52, y + 7, Ui.TEXT, false);
+        button(g, "prevBot", "<", cx + 3, y + 3, 20, 16, Ui.FIELD_HOVER, () -> cycleBot(-1));
+        button(g, "nextBot", ">", cx + cw - 31, y + 3, 20, 16, Ui.FIELD_HOVER, () -> cycleBot(1));
+        return b;
+    }
+
+    private void cycleBot(int step) {
+        List<CompoundTag> list = ClientState.bots;
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).getStringOr("id", "").equals(selected)) {
+                selected = list.get(Math.floorMod(i + step, list.size())).getStringOr("id", "");
+                return;
+            }
+        }
+    }
+
+    private void face(GuiGraphicsExtractor g, CompoundTag b, int x, int y, int size) {
+        String skin = b.getCompoundOrEmpty("settings").getStringOr("skin", "");
+        PlayerFaceExtractor.extractRenderState(g, SkinManager.texture(skin), x, y, size, true, false, -1);
+    }
+
+    private LivingEntity entityOf(CompoundTag b) {
+        int id = b.getIntOr("entity", -1);
+        Minecraft mc = Minecraft.getInstance();
+        if (id < 0 || mc.level == null) return null;
+        return mc.level.getEntity(id) instanceof LivingEntity e ? e : null;
+    }
+
+    private CompoundTag team(String id) {
+        for (CompoundTag t : ClientState.teams) if (t.getStringOr("id", "").equals(id)) return t;
+        return null;
+    }
+
+    // ------------------------------------------------------------ tabs
+
+    private int home(GuiGraphicsExtractor g, int y) {
+        place(search, cx, y + 3, cw - 176);
+        button(g, "spawn", "+  Spawn bot", cx + cw - 170, y, 96, 22, Ui.PURPLE, () -> ClientState.send("spawn", null, null, null));
+        danger(g, "deleteAll", "Delete all", cx + cw - 70, y, 62, 22, () -> ClientState.send("deleteAll", null, null, null));
+        y += 28;
+        String q = search.getValue().toLowerCase(Locale.ROOT);
+        int shown = 0;
+        for (CompoundTag b : ClientState.bots) {
+            CompoundTag s = b.getCompoundOrEmpty("settings");
+            String n = s.getStringOr("name", "?");
+            if (!q.isEmpty() && !n.toLowerCase(Locale.ROOT).contains(q)) continue;
+            shown++;
+            String id = b.getStringOr("id", "");
+            float t = anim("card:" + id, cx, y, cw - 8, 58);
+            Ui.rounded(g, cx, y, cw - 8, 58, 6, Ui.mix(Ui.CARD, Ui.FIELD, t));
+            CompoundTag team = team(s.getStringOr("team", ""));
+            int teamColor = 0xFF000000 | (team != null ? team.getIntOr("color", 0) : s.getIntOr("color", 0x8B5CF6));
+            Ui.rounded(g, cx + 2, y + 6, 3, 46, 1, teamColor);
+            face(g, b, cx + 11, y + 8, 28);
+            g.text(font, n, cx + 47, y + 7, Ui.TEXT, false);
+            String sub = b.getStringOr("status", "") + (team != null ? "  •  " + team.getStringOr("name", "") : "");
+            g.text(font, font.plainSubstrByWidth(sub, cw - 62), cx + 47, y + 19, Ui.DIM, false);
+            float hp = b.getFloatOr("health", 0), max = Math.max(1, b.getFloatOr("maxHealth", 20));
+            Ui.rounded(g, cx + 11, y + 40, 28, 5, 2, 0xFF450A0A);
+            if (hp > 0) Ui.rounded(g, cx + 11, y + 40, Math.max(3, (int) (28 * Math.min(1, hp / max))), 5, 2, hp / max > 0.35 ? Ui.GREEN : Ui.RED_HOVER);
+            String health = (int) Math.ceil(hp) + "/" + (int) max;
+            g.text(font, health, cx + 25 - font.width(health) / 2, y + 47, Ui.DIM, false);
+            int room = cw - 8 - 47 - 6;
+            int bw = (room - 12) / 5;
+            int bx = cx + 47, by = y + 33;
+            boolean follow = s.getStringOr("behavior", "").equals("FOLLOW");
+            boolean anger = s.getBooleanOr("anger", false);
+            button(g, "follow:" + id, follow ? "Follow ON" : "Follow OFF", bx, by, bw + 6, 19, follow ? 0xFF15803D : Ui.FIELD_HOVER,
+                    () -> ClientState.send(follow ? "stay" : "follow", id, null, null));
+            bx += bw + 9;
+            button(g, "anger:" + id, anger ? "Anger ON" : "Anger OFF", bx, by, bw + 4, 19, anger ? 0xFF15803D : Ui.FIELD_HOVER,
+                    () -> set(b, "anger", !anger));
+            bx += bw + 7;
+            if (b.getBooleanOr("dead", false)) {
+                button(g, "revive:" + id, "Respawn", bx, by, bw, 19, Ui.BLUE, () -> ClientState.send("respawn", id, null, null));
+            } else {
+                button(g, "inv:" + id, "Items", bx, by, bw, 19, Ui.BLUE, () -> ClientState.send("inventory", id, null, null));
+            }
+            bx += bw + 3;
+            button(g, "edit:" + id, "Settings", bx, by, bw, 19, Ui.PURPLE, () -> { selected = id; tab = Tab.CUSTOMIZE; scroll = 0; });
+            bx += bw + 3;
+            danger(g, "del:" + id, "Delete", bx, by, cx + cw - 12 - bx, 19, () -> ClientState.send("delete", id, null, null));
+            y += 63;
+        }
+        if (shown == 0) y = note(g, ClientState.bots.isEmpty() ? "No bots yet. Press \"+ Spawn bot\" and one will appear next to you." : "No bot matches your search.", y + 12);
+        return y;
+    }
+
+    private int customize(GuiGraphicsExtractor g, int y) {
+        CompoundTag b = picker(g, y);
+        if (b == null) return y + 40;
+        y += 27;
+        CompoundTag s = b.getCompoundOrEmpty("settings");
+        String id = b.getStringOr("id", "");
+        if (!boundBot.equals(id)) {
+            boundBot = id;
+            name.setValue(s.getStringOr("name", ""));
+            String skin = s.getStringOr("skin", "");
+            url.setValue(skin.startsWith("url:") ? skin.substring(4) : "");
+        }
+        LivingEntity e = entityOf(b);
+        if (e != null) {
+            Ui.rounded(g, cx, y, cw - 8, 104, 6, Ui.PANEL);
+            if (y > cy - 90) Ui.model(g, e, cx + (cw - 8) / 2 - 50, y + 2, cx + (cw - 8) / 2 + 50, y + 102, 25);
+            y += 109;
+        }
+        y = heading(g, "Username", y);
+        place(name, cx, y + 1, cw - 78);
+        button(g, "saveName", "Rename", cx + cw - 72, y, 64, 18, Ui.PURPLE, () -> set(b, "name", name.getValue()));
+        y += 24;
+        y = heading(g, "Skin", y);
+        place(url, cx, y + 1, cw - 78);
+        button(g, "useUrl", "Use URL", cx + cw - 72, y, 64, 18, Ui.PURPLE, () -> {
+            SkinManager.reload();
+            set(b, "skin", url.getValue().isBlank() ? "" : "url:" + url.getValue().strip());
+        });
+        y += 23;
+        List<String> files = SkinManager.files();
+        if (files.isEmpty()) {
+            y = note(g, "To use a skin file, put a 64x64 .png in: config/botmanager/skins", y);
+        } else {
+            fileIndex = Math.floorMod(fileIndex, files.size());
+            String file = files.get(fileIndex);
+            button(g, "prevFile", "<", cx, y, 20, 18, Ui.FIELD_HOVER, () -> fileIndex--);
+            Ui.rounded(g, cx + 23, y, cw - 8 - 46 - 70, 18, 4, Ui.FIELD);
+            g.text(font, font.plainSubstrByWidth(file, cw - 130), cx + 28, y + 5, Ui.TEXT, false);
+            button(g, "nextFile", ">", cx + cw - 98, y, 20, 18, Ui.FIELD_HOVER, () -> fileIndex++);
+            button(g, "useFile", "Use file", cx + cw - 72, y, 64, 18, Ui.PURPLE, () -> {
+                SkinManager.reload();
+                set(b, "skin", "file:" + file);
+            });
+            y += 23;
+        }
+        button(g, "defaultSkin", "Default skin", cx, y, 90, 18, Ui.FIELD_HOVER, () -> set(b, "skin", ""));
+        g.text(font, font.plainSubstrByWidth(SkinManager.status(s.getStringOr("skin", "")), cw - 108), cx + 98, y + 5, Ui.DIM, false);
+        y += 23;
+        y = toggle(g, "slim", "Slim arms (Alex model)", s.getBooleanOr("slim", false), y, v -> set(b, "slim", v));
+
+        y = heading(g, "Color", y);
+        int color = s.getIntOr("color", 0x8B5CF6);
+        int r = color >> 16 & 255, gr = color >> 8 & 255, bl = color & 255;
+        Ui.rounded(g, cx, y, cw - 8, 18, 4, 0xFF000000 | color);
+        String hex = String.format("#%06X", color);
+        g.text(font, hex, cx + (cw - 8 - font.width(hex)) / 2, y + 5, 0xFFFFFFFF, true);
+        y += 22;
+        y = slider(g, "red", "Red", r, 0, 255, "%.0f", 0xFFEF4444, y, v -> set(b, "color", (int) Math.round(v) << 16 | gr << 8 | bl));
+        y = slider(g, "green", "Green", gr, 0, 255, "%.0f", 0xFF22C55E, y, v -> set(b, "color", r << 16 | (int) Math.round(v) << 8 | bl));
+        y = slider(g, "blue", "Blue", bl, 0, 255, "%.0f", 0xFF3B82F6, y, v -> set(b, "color", r << 16 | gr << 8 | (int) Math.round(v)));
+
+        y = heading(g, "Appearance", y);
+        y = toggle(g, "nametag", "Name tag", s.getBooleanOr("nametag", true), y, v -> set(b, "nametag", v));
+        y = toggle(g, "highlight", "Colored outline", s.getBooleanOr("highlight", false), y, v -> set(b, "highlight", v));
+        y = toggle(g, "glow", "Glowing effect", s.getBooleanOr("glow", false), y, v -> set(b, "glow", v));
+        y = toggle(g, "particles", "Magic particles", s.getBooleanOr("particles", false), y, v -> set(b, "particles", v));
+        y = slider(g, "scale", "Size", s.getFloatOr("scale", 1f), 0.5, 2, "%.2fx", Ui.PURPLE, y, v -> set(b, "scale", fmt(v)));
+
+        y = heading(g, "Attributes", y);
+        y = slider(g, "maxHealth", "Maximum health", s.getDoubleOr("maxHealth", 20), 1, 200, "%.0f", Ui.RED_HOVER, y, v -> set(b, "maxHealth", Math.round(v)));
+        y = slider(g, "speed", "Movement speed", s.getDoubleOr("speed", 0.3), 0.1, 1, "%.2f", Ui.BLUE, y, v -> set(b, "speed", fmt(v)));
+        y = slider(g, "damage", "Base damage", s.getDoubleOr("damage", 1), 0, 40, "%.1f", Ui.PURPLE, y, v -> set(b, "damage", fmt(v)));
+        y = slider(g, "range", "Detection range", s.getDoubleOr("range", 16), 4, 64, "%.0f blocks", Ui.GREEN, y, v -> set(b, "range", Math.round(v)));
+        return y;
+    }
+
+    private int inventory(GuiGraphicsExtractor g, int y) {
+        CompoundTag b = picker(g, y);
+        if (b == null) return y + 40;
+        y += 27;
+        CompoundTag s = b.getCompoundOrEmpty("settings");
+        String id = b.getStringOr("id", "");
+        LivingEntity e = entityOf(b);
+        if (e != null) {
+            Ui.rounded(g, cx, y, cw - 8, 104, 6, Ui.PANEL);
+            if (y > cy - 90) {
+                Ui.model(g, e, cx + 12, y + 2, cx + 100, y + 102, 25);
+                int ix = cx + 115;
+                g.text(font, "Wearing", ix, y + 14, Ui.DIM, false);
+                var slots = io.github.phelllo.botmanager.inventory.BotMenu.EQUIPMENT;
+                for (int i = 0; i < 6; i++) {
+                    if (i == 4) g.text(font, "Holding", ix, y + 59, Ui.DIM, false);
+                    int sx = ix + (i < 4 ? i : i - 4) * 24, sy = y + (i < 4 ? 26 : 71);
+                    Ui.rounded(g, sx, sy, 20, 20, 3, Ui.FIELD);
+                    if (!e.getItemBySlot(slots[i]).isEmpty()) g.item(e.getItemBySlot(slots[i]), sx + 2, sy + 2);
+                }
+            }
+            y += 109;
+        }
+        button(g, "openInv", "Open inventory  (move items in and out)", cx, y, cw - 8, 22, Ui.BLUE, () -> ClientState.send("inventory", id, null, null));
+        y += 28;
+        y = heading(g, "Weapon", y);
+        String[] prefs = {"AUTO", "MANUAL", "SWORD", "AXE", "BOW", "CROSSBOW", "TRIDENT"};
+        String cur = s.getStringOr("weapon", "AUTO");
+        int w = (cw - 8 - 9) / 4;
+        for (int i = 0; i < prefs.length; i++) {
+            String p = prefs[i];
+            button(g, "weapon:" + p, p.charAt(0) + p.substring(1).toLowerCase(Locale.ROOT), cx + (i % 4) * (w + 3), y + (i / 4) * 22, w, 19,
+                    p.equals(cur) ? Ui.PURPLE : Ui.FIELD_HOVER, () -> { set(b, "weapon", p); s.putString("weapon", p); });
+        }
+        y += 48;
+        y = note(g, "Auto picks the best weapon for the distance. Manual keeps whatever you put in the bot's hand. The others prefer that weapon type.", y);
+        y = heading(g, "Armor and pickup", y);
+        y = toggle(g, "autoArmor", "Put on better armor automatically", s.getBooleanOr("autoArmor", true), y, v -> set(b, "autoArmor", v));
+        y = toggle(g, "autoPickup", "Auto pickup", s.getBooleanOr("autoPickup", true), y, v -> set(b, "autoPickup", v));
+        String filter = s.getStringOr("pickupFilter", "GEAR");
+        int fw = (cw - 8 - 6) / 3;
+        String[][] filters = {{"GEAR", "Gear + food"}, {"FOOD", "Food only"}, {"ALL", "Everything"}};
+        for (int i = 0; i < 3; i++) {
+            String[] f = filters[i];
+            button(g, "filter:" + f[0], f[1], cx + i * (fw + 3), y, fw, 19, f[0].equals(filter) ? Ui.PURPLE : Ui.FIELD_HOVER,
+                    () -> { set(b, "pickupFilter", f[0]); s.putString("pickupFilter", f[0]); });
+        }
+        y += 23;
+        y = slider(g, "pickupRadius", "Pickup radius", s.getDoubleOr("pickupRadius", 6), 1, 32, "%.0f blocks", Ui.GREEN, y, v -> set(b, "pickupRadius", Math.round(v)));
+        return y;
+    }
+
+    private int ai(GuiGraphicsExtractor g, int y) {
+        CompoundTag b = picker(g, y);
+        if (b == null) return y + 40;
+        y += 27;
+        CompoundTag s = b.getCompoundOrEmpty("settings");
+        String id = b.getStringOr("id", "");
+        String behavior = s.getStringOr("behavior", "");
+        g.text(font, "Now: " + b.getStringOr("status", ""), cx + 3, y + 2, Ui.GREEN, false);
+        y += 14;
+        y = heading(g, "Commands", y);
+        String[][] commands = {
+                {"follow", "Follow me", "FOLLOW"}, {"stay", "Stay here", "STAY"}, {"come", "Come to me", "COME"},
+                {"guard", "Guard location", "GUARD"}, {"patrol", "Start patrol", "PATROL"}, {"stopPatrol", "Stop patrol", ""},
+                {"attack", "Attack target", ""}, {"stopAttack", "Stop attacking", ""}, {"teleport", "Teleport to me", ""},
+                {"sit", "Sit", "SIT"}, {"stand", "Stand", ""}, {"patrolAdd", "Add patrol point", ""},
+                {"mount", "Ride animal", ""}, {"dismount", "Get off", ""}, {"patrolClear", "Clear points", ""}};
+        int w = (cw - 8 - 6) / 3;
+        for (int i = 0; i < commands.length; i++) {
+            String[] c = commands[i];
+            if (c[0].equals("teleport") && !ClientState.config.allowTeleport) continue;
+            button(g, "cmd:" + c[0], c[1], cx + (i % 3) * (w + 3), y + (i / 3) * 23, w, 20,
+                    c[2].equals(behavior) ? Ui.PURPLE : Ui.FIELD_HOVER, () -> ClientState.send(c[0], id, null, null));
+        }
+        y += 5 * 23 + 2;
+        String guard = b.getStringOr("guard", "");
+        y = note(g, "Patrol points: " + b.getIntOr("patrolPoints", 0) + (guard.isEmpty() ? "" : "   Guard post: " + guard)
+                + "\nGuard and Add patrol point use the spot you are standing on. Attack target uses whatever you are looking at.", y);
+        y = slider(g, "followDist", "Following distance", s.getDoubleOr("followDist", 4), 2, 32, "%.0f blocks", Ui.BLUE, y, v -> set(b, "followDist", Math.round(v)));
+        y = heading(g, "Abilities", y);
+        y = toggle(g, "medic", "Medic (heals you with potions / golden apples)", s.getBooleanOr("medic", false), y, v -> set(b, "medic", v));
+        y = toggle(g, "loot", "Loot collector (picks up everything)", s.getBooleanOr("loot", false), y, v -> set(b, "loot", v));
+        y = toggle(g, "smartFood", "Smart food (doesn't waste food)", s.getBooleanOr("smartFood", true), y, v -> set(b, "smartFood", v));
+        y = toggle(g, "sleep", "Sleep in a nearby bed at night", s.getBooleanOr("sleep", false), y, v -> set(b, "sleep", v));
+        y = heading(g, "Death and respawn", y);
+        y = toggle(g, "respawn", "Respawn after death", s.getBooleanOr("respawn", true), y, v -> set(b, "respawn", v));
+        y = toggle(g, "respawnAtOwner", "Respawn next to me (off: at saved location)", s.getBooleanOr("respawnAtOwner", true), y, v -> set(b, "respawnAtOwner", v));
+        y = toggle(g, "keepItems", "Keep items on death", s.getBooleanOr("keepItems", true), y, v -> set(b, "keepItems", v));
+        button(g, "setHome", "Save bot's current spot as respawn location", cx, y, cw - 8, 20, Ui.BLUE, () -> ClientState.send("setHome", id, null, null));
+        y += 25;
+        y = heading(g, "Statistics", y);
+        long sec = b.getLongOr("aliveTicks", 0) / 20;
+        String[] stats = {
+                "Health: " + (int) Math.ceil(b.getFloatOr("health", 0)) + " / " + (int) b.getFloatOr("maxHealth", 20),
+                "Hunger: " + b.getIntOr("hunger", 20) + " / 20",
+                "Kills: " + b.getIntOr("kills", 0), "Deaths: " + b.getIntOr("deaths", 0),
+                String.format(Locale.ROOT, "Damage dealt: %.1f", b.getFloatOr("damageDealt", 0)),
+                String.format(Locale.ROOT, "Damage received: %.1f", b.getFloatOr("damageReceived", 0)),
+                String.format(Locale.ROOT, "Time alive: %dh %02dm %02ds", sec / 3600, sec / 60 % 60, sec % 60)};
+        Ui.rounded(g, cx, y, cw - 8, stats.length * 12 + 8, 5, Ui.CARD);
+        for (int i = 0; i < stats.length; i++) g.text(font, stats[i], cx + 8, y + 6 + i * 12, Ui.TEXT, false);
+        return y + stats.length * 12 + 12;
+    }
+
+    private int combat(GuiGraphicsExtractor g, int y) {
+        CompoundTag b = picker(g, y);
+        if (b == null) return y + 40;
+        y += 27;
+        CompoundTag s = b.getCompoundOrEmpty("settings");
+        y = heading(g, "Combat mode", y);
+        String mode = s.getStringOr("combat", "DEFENSIVE");
+        String[][] modes = {
+                {"PASSIVE", "Passive", "Does not look for fights."},
+                {"DEFENSIVE", "Defensive", "Attacks whatever attacks you or the bot."},
+                {"AGGRESSIVE", "Aggressive", "Attacks hostile mobs inside its detection range."},
+                {"BODYGUARD", "Bodyguard", "Protects you and your other bots first."}};
+        for (String[] m : modes) {
+            boolean on = m[0].equals(mode);
+            float t = anim("mode:" + m[0], cx, y, cw - 8, 32);
+            Ui.rounded(g, cx, y, cw - 8, 32, 5, on ? Ui.PURPLE : Ui.mix(Ui.CARD, Ui.FIELD_HOVER, t));
+            g.text(font, m[1], cx + 9, y + 6, 0xFFFFFFFF, false);
+            g.text(font, font.plainSubstrByWidth(m[2], cw - 26), cx + 9, y + 18, on ? Ui.TEXT : Ui.DIM, false);
+            hits.add(new Hit("mode:" + m[0], cx, y, cw - 8, 32, () -> { set(b, "combat", m[0]); s.putString("combat", m[0]); }, 0, 0, null));
+            y += 35;
+        }
+        CompoundTag team = team(s.getStringOr("team", ""));
+        if (team != null && !team.getStringOr("combat", "").isEmpty())
+            y = note(g, "This bot's team \"" + team.getStringOr("name", "") + "\" forces " + team.getStringOr("combat", "") + " mode. Change that in Teams.", y);
+        y = toggle(g, "angerC", "Anger: go after anyone who hurts me, in any mode", s.getBooleanOr("anger", true), y, v -> set(b, "anger", v));
+        y = slider(g, "rangeC", "Detection range", s.getDoubleOr("range", 16), 4, 64, "%.0f blocks", Ui.GREEN, y, v -> set(b, "range", Math.round(v)));
+        y = slider(g, "damageC", "Base damage", s.getDoubleOr("damage", 1), 0, 40, "%.1f", Ui.PURPLE, y, v -> set(b, "damage", fmt(v)));
+        y = note(g, "In a fight bots switch weapons, shoot from range if they have a bow and arrows, raise a shield between swings, eat when hurt and retreat below 25% health.", y);
+        return y;
+    }
+
+    private void team(String action, String id, String key, String value) {
+        CompoundTag t = new CompoundTag();
+        t.putString("action", action);
+        t.putString("team", id);
+        if (key != null) t.putString("key", key);
+        if (value != null) t.putString("value", value);
+        ClientState.send(t);
+    }
+
+    private static final int[] TEAM_COLORS = {0x3B82F6, 0xEF4444, 0x22C55E, 0xF59E0B, 0x8B5CF6, 0xEC4899, 0x06B6D4, 0xF97316};
+
+    private int teams(GuiGraphicsExtractor g, int y) {
+        place(teamName, cx, y + 2, cw - 104);
+        button(g, "teamCreate", "Create team", cx + cw - 98, y, 90, 20, Ui.PURPLE, () -> {
+            CompoundTag t = new CompoundTag();
+            t.putString("action", "teamCreate");
+            t.putString("value", teamName.getValue());
+            t.putInt("color", TEAM_COLORS[ClientState.teams.size() % TEAM_COLORS.length]);
+            ClientState.send(t);
+            teamName.setValue("");
+        });
+        y += 26;
+        if (ClientState.teams.isEmpty()) return note(g, "No teams yet. Type a name and press Create team.", y + 6);
+        if (team(selectedTeam) == null) selectedTeam = ClientState.teams.get(0).getStringOr("id", "");
+        y = heading(g, "Your teams", y);
+        for (CompoundTag t : ClientState.teams) {
+            String id = t.getStringOr("id", "");
+            boolean on = id.equals(selectedTeam);
+            float h = anim("team:" + id, cx, y, cw - 8, 22);
+            Ui.rounded(g, cx, y, cw - 8, 22, 5, on ? Ui.FIELD_HOVER : Ui.mix(Ui.CARD, Ui.FIELD, h));
+            Ui.rounded(g, cx + 6, y + 6, 10, 10, 5, 0xFF000000 | t.getIntOr("color", 0));
+            long members = ClientState.bots.stream().filter(b -> b.getCompoundOrEmpty("settings").getStringOr("team", "").equals(id)).count();
+            g.text(font, t.getStringOr("name", "") + "  (" + members + (members == 1 ? " bot)" : " bots)"), cx + 23, y + 7, Ui.TEXT, false);
+            hits.add(new Hit("team:" + id, cx, y, cw - 8, 22, () -> selectedTeam = id, 0, 0, null));
+            y += 25;
+        }
+        CompoundTag t = team(selectedTeam);
+        if (t == null) return y;
+        String id = selectedTeam;
+        y = heading(g, t.getStringOr("name", ""), y);
+        int sw = (cw - 8) / TEAM_COLORS.length;
+        for (int i = 0; i < TEAM_COLORS.length; i++) {
+            int c = TEAM_COLORS[i];
+            if (c == t.getIntOr("color", 0)) Ui.rounded(g, cx + i * sw, y, sw - 3, 18, 5, 0xFFFFFFFF);
+            Ui.rounded(g, cx + i * sw + 2, y + 2, sw - 7, 14, 4, 0xFF000000 | c);
+            hits.add(new Hit("teamColor:" + i, cx + i * sw, y, sw - 3, 18, () -> team("teamEdit", id, "color", String.valueOf(c)), 0, 0, null));
+        }
+        y += 23;
+        y = toggle(g, "ff", "Friendly fire", t.getBooleanOr("friendlyFire", false), y, v -> team("teamEdit", id, "friendlyFire", String.valueOf(v)));
+        y = toggle(g, "coop", "Cooperate (help teammates in fights)", t.getBooleanOr("cooperate", true), y, v -> team("teamEdit", id, "cooperate", String.valueOf(v)));
+        g.text(font, "Team AI behavior", cx + 3, y + 3, Ui.DIM, false);
+        y += 15;
+        String[] modes = {"", "PASSIVE", "DEFENSIVE", "AGGRESSIVE", "BODYGUARD"};
+        String[] labels = {"Each bot's own", "Passive", "Defensive", "Aggressive", "Bodyguard"};
+        int w = (cw - 8 - 6) / 3;
+        for (int i = 0; i < modes.length; i++) {
+            String m = modes[i];
+            button(g, "teamMode:" + i, labels[i], cx + (i % 3) * (w + 3), y + (i / 3) * 22, w, 19,
+                    m.equals(t.getStringOr("combat", "")) ? Ui.PURPLE : Ui.FIELD_HOVER, () -> team("teamEdit", id, "combat", m));
+        }
+        y += 47;
+        button(g, "teamRename", "Rename to the name typed above", cx, y, cw - 78, 19, Ui.BLUE, () -> {
+            team("teamEdit", id, "name", teamName.getValue());
+            teamName.setValue("");
+        });
+        danger(g, "teamDelete", "Delete", cx + cw - 72, y, 64, 19, () -> team("teamDelete", id, null, null));
+        y += 25;
+        y = heading(g, "Members", y);
+        if (ClientState.bots.isEmpty()) return note(g, "Spawn some bots first.", y);
+        for (CompoundTag b : ClientState.bots) {
+            String bid = b.getStringOr("id", "");
+            boolean in = b.getCompoundOrEmpty("settings").getStringOr("team", "").equals(id);
+            y = toggle(g, "member:" + bid, b.getCompoundOrEmpty("settings").getStringOr("name", "?"), in, y,
+                    v -> ClientState.send("team", bid, null, v ? id : ""));
+        }
+        return y;
+    }
+
+    private int presets(GuiGraphicsExtractor g, int y) {
+        CompoundTag b = picker(g, y);
+        if (b != null) {
+            String id = b.getStringOr("id", "");
+            y += 27;
+            place(presetName, cx, y + 2, cw - 104);
+            button(g, "presetSave", "Save preset", cx + cw - 98, y, 90, 20, Ui.PURPLE, () -> {
+                ClientState.send("presetSave", id, null, presetName.getValue());
+                presetName.setValue("");
+            });
+            y += 24;
+            button(g, "duplicate", "Duplicate this bot", cx, y, cw - 8, 20, Ui.BLUE, () -> ClientState.send("duplicate", id, null, null));
+            y += 25;
+        } else y += 34;
+        button(g, "import", "Import preset from clipboard", cx, y, cw - 8, 20, Ui.FIELD_HOVER,
+                () -> ClientState.send("presetImport", null, null, minecraft.keyboardHandler.getClipboard()));
+        y += 25;
+        y = heading(g, "Saved presets", y);
+        if (ClientState.presets.isEmpty()) return note(g, "Nothing saved yet. A preset stores a bot's name, skin, color, stats, AI settings, armor, weapons and items.", y);
+        for (String p : ClientState.presets) {
+            Ui.rounded(g, cx, y, cw - 8, 40, 5, Ui.CARD);
+            g.text(font, p, cx + 8, y + 5, Ui.TEXT, false);
+            int w = (cw - 8 - 8 - 9) / 4;
+            int bx = cx + 4, by = y + 17;
+            button(g, "pSpawn:" + p, "Spawn", bx, by, w, 19, Ui.PURPLE, () -> ClientState.send("presetSpawn", null, null, p));
+            bx += w + 3;
+            if (b != null) {
+                String id = b.getStringOr("id", "");
+                danger(g, "pLoad:" + p, "Load", bx, by, w, 19, () -> ClientState.send("presetLoad", id, null, p));
+            }
+            bx += w + 3;
+            button(g, "pExport:" + p, "Export", bx, by, w, 19, Ui.BLUE, () -> {
+                try {
+                    minecraft.keyboardHandler.setClipboard(Files.readString(PresetManager.dir().resolve(PresetManager.clean(p) + ".snbt")));
+                    ClientState.show("Copied \"" + p + "\" to your clipboard");
+                } catch (Exception ex) {
+                    ClientState.show("Could not read that preset file");
+                }
+            });
+            bx += w + 3;
+            danger(g, "pDelete:" + p, "Delete", bx, by, w, 19, () -> ClientState.send("presetDelete", null, null, p));
+            y += 45;
+        }
+        return note(g, "Load replaces the selected bot's setup. Items it was carrying are dropped next to you.", y);
+    }
+
+    private void config(Consumer<BotConfig> change) {
+        BotConfig c = ClientState.config;
+        change.accept(c);
+        c.clamp();
+        ClientState.send("config", null, null, c.toJson());
+    }
+
+    private int settings(GuiGraphicsExtractor g, int y) {
+        BotConfig c = ClientState.config;
+        y = heading(g, "Limits and defaults", y);
+        y = slider(g, "cMax", "Maximum number of bots", c.maxBots, 1, 100, "%.0f", Ui.PURPLE, y, v -> config(k -> k.maxBots = (int) Math.round(v)));
+        y = slider(g, "cRange", "Detection range for new bots", c.detectionRange, 4, 64, "%.0f blocks", Ui.GREEN, y, v -> config(k -> k.detectionRange = Math.round(v)));
+        y = slider(g, "cFollow", "Following distance for new bots", c.followDistance, 2, 32, "%.0f blocks", Ui.BLUE, y, v -> config(k -> k.followDistance = Math.round(v)));
+        y = slider(g, "cPickup", "Pickup radius for new bots", c.pickupRadius, 1, 32, "%.0f blocks", Ui.GREEN, y, v -> config(k -> k.pickupRadius = Math.round(v)));
+        y = slider(g, "cRespawn", "Respawn delay", c.respawnDelaySeconds, 0, 120, "%.0f s", Ui.RED_HOVER, y, v -> config(k -> k.respawnDelaySeconds = (int) Math.round(v)));
+        y = heading(g, "Saving", y);
+        y = toggle(g, "cAutoSave", "Automatic saving", c.autoSave, y, v -> config(k -> k.autoSave = v));
+        y = slider(g, "cSaveEvery", "Save every", c.autoSaveSeconds, 15, 600, "%.0f s", Ui.BLUE, y, v -> config(k -> k.autoSaveSeconds = (int) Math.round(v)));
+        y = heading(g, "Performance", y);
+        y = slider(g, "cInterval", "AI thinks every (higher = less lag)", c.aiInterval, 2, 60, "%.0f ticks", Ui.PURPLE, y, v -> config(k -> k.aiInterval = (int) Math.round(v)));
+        y = heading(g, "AI systems", y);
+        y = toggle(g, "cCombat", "Combat AI", c.aiCombat, y, v -> config(k -> k.aiCombat = v));
+        y = toggle(g, "cMove", "Movement AI", c.aiMovement, y, v -> config(k -> k.aiMovement = v));
+        y = toggle(g, "cItems", "Item pickup", c.aiPickup, y, v -> config(k -> k.aiPickup = v));
+        y = toggle(g, "cFood", "Eating", c.aiFood, y, v -> config(k -> k.aiFood = v));
+        y = toggle(g, "cTp", "Allow teleporting to me", c.allowTeleport, y, v -> config(k -> k.allowTeleport = v));
+        y = heading(g, "Visuals", y);
+        y = toggle(g, "cTags", "Bot name tags", c.nameTags, y, v -> config(k -> k.nameTags = v));
+        y = toggle(g, "cHighlight", "Outlines and glowing", c.highlights, y, v -> config(k -> k.highlights = v));
+        return y;
+    }
+
+    // ------------------------------------------------------------ input
+
+    @Override
+    public void mouseMoved(double x, double y) {
+        mouseX = (int) x;
+        mouseY = (int) y;
+        super.mouseMoved(x, y);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
+        setFocused(null);
+        if (!event.isLeftMouse()) return false;
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (!h.contains(event.x(), event.y())) continue;
+            if (h.slide != null) {
+                dragging = h;
+                dragTo(event.x());
+            } else h.click.run();
+            return true;
+        }
+        return false;
+    }
+
+    private void dragTo(double x) {
+        double f = Math.clamp((x - dragging.x - 4) / (dragging.w - 8), 0, 1);
+        dragValue = dragging.min + (dragging.max - dragging.min) * f;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        mouseX = (int) event.x();
+        mouseY = (int) event.y();
+        if (dragging != null) {
+            dragTo(event.x());
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (dragging != null) {
+            Hit h = dragging;
+            dragging = null;
+            h.slide.accept(dragValue);
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        scroll = Math.clamp(scroll - (int) (vertical * 24), 0, Math.max(0, contentHeight - ch));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        boolean typing = getFocused() instanceof EditBox box && box.isFocused() && box.visible;
+        if (!typing && BotManagerClient.OPEN_KEY.matches(event)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+}

@@ -30,7 +30,7 @@ public final class SkinManager {
     private static int counter;
 
     public static Path dir() {
-        return BotConfig.dir().resolve("skins");
+        return BotConfig.dir().resolve("skins").toAbsolutePath().normalize();
     }
 
     public static List<String> files() {
