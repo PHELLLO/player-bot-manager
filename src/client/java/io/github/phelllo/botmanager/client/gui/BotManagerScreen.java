@@ -334,20 +334,20 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
             int bx = cx + 47, by = y + 33;
             boolean follow = s.getStringOr("behavior", "").equals("FOLLOW");
             boolean anger = s.getBooleanOr("anger", false);
-            button(g, "follow:" + id, follow ? "Follow ON" : "Follow OFF", bx, by, bw + 6, 19, follow ? 0xFF15803D : Ui.FIELD_HOVER,
+            button(g, "follow:" + id, follow ? "Follow ON" : "Follow OFF", bx, by, bw + 15, 19, follow ? 0xFF15803D : Ui.FIELD_HOVER,
                     () -> ClientState.send(follow ? "stay" : "follow", id, null, null));
-            bx += bw + 9;
-            button(g, "anger:" + id, anger ? "Anger ON" : "Anger OFF", bx, by, bw + 4, 19, anger ? 0xFF15803D : Ui.FIELD_HOVER,
+            bx += bw + 18;
+            button(g, "anger:" + id, anger ? "Anger ON" : "Anger OFF", bx, by, bw + 13, 19, anger ? 0xFF15803D : Ui.FIELD_HOVER,
                     () -> set(b, "anger", !anger));
-            bx += bw + 7;
+            bx += bw + 16;
             if (b.getBooleanOr("dead", false)) {
-                button(g, "revive:" + id, "Respawn", bx, by, bw, 19, Ui.BLUE, () -> ClientState.send("respawn", id, null, null));
+                button(g, "revive:" + id, "Revive", bx, by, bw - 6, 19, Ui.BLUE, () -> ClientState.send("respawn", id, null, null));
             } else {
-                button(g, "inv:" + id, "Items", bx, by, bw, 19, Ui.BLUE, () -> ClientState.send("inventory", id, null, null));
+                button(g, "inv:" + id, "Items", bx, by, bw - 6, 19, Ui.BLUE, () -> ClientState.send("inventory", id, null, null));
             }
-            bx += bw + 3;
-            button(g, "edit:" + id, "Settings", bx, by, bw, 19, Ui.PURPLE, () -> { selected = id; tab = Tab.CUSTOMIZE; scroll = 0; });
-            bx += bw + 3;
+            bx += bw - 3;
+            button(g, "edit:" + id, "Edit", bx, by, bw - 10, 19, Ui.PURPLE, () -> { selected = id; tab = Tab.CUSTOMIZE; scroll = 0; });
+            bx += bw - 7;
             danger(g, "del:" + id, "Delete", bx, by, cx + cw - 12 - bx, 19, () -> ClientState.send("delete", id, null, null));
             y += 63;
         }

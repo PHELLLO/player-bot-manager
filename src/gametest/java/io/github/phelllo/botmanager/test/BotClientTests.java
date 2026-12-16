@@ -45,18 +45,6 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.waitTicks(10);
             world.getServer().runOnServer(BotClientTests::lineup);
             ctx.waitTicks(100);
-            ctx.runOnClient(mc -> {
-                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
-                    if (e instanceof io.github.phelllo.botmanager.entity.BotEntity b) {
-                        var r = mc.getEntityRenderDispatcher().getRenderer(b);
-                        @SuppressWarnings({"unchecked", "rawtypes"})
-                        Object st = ((net.minecraft.client.renderer.entity.EntityRenderer) r).createRenderState(b, 1f);
-                        System.out.println("BOTDEBUG skin=[" + b.skin() + "] tex=" + io.github.phelllo.botmanager.client.skin.SkinManager.texture(b.skin())
-                                + " status=" + io.github.phelllo.botmanager.client.skin.SkinManager.status(b.skin()) + " renderer=" + r + " state=" + st
-                                + (st instanceof io.github.phelllo.botmanager.client.render.BotRenderState bs ? " stateTex=" + bs.texture + " slim=" + bs.slim : ""));
-                    }
-                }
-            });
             ctx.takeScreenshot("01-bots");
 
             // Open the manager with the real Right Shift key and visit every tab.
