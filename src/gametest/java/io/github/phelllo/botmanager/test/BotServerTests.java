@@ -719,12 +719,12 @@ public class BotServerTests {
     // ---------- 1.2
     /** Two platforms high in the air with a four block gap between them. */
     private void islands(GameTestHelper h) {
-        for (int x = 0; x < 8; x++) for (int z = 0; z < 4; z++) if (x < 2 || x > 5) h.setBlock(x, 7, z, Blocks.STONE);
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 4; z++) if (x < 2 || x > 5) h.setBlock(x, 3, z, Blocks.STONE);
     }
 
     private String slice(GameTestHelper h) {
         StringBuilder sb = new StringBuilder();
-        for (int y = 11; y >= 5; y--) {
+        for (int y = 7; y >= 1; y--) {
             sb.append("\ny").append(y).append(' ');
             for (int x = 0; x < 9; x++) sb.append(h.getBlockState(new net.minecraft.core.BlockPos(x, y, 1)).isAir() ? '.' : '#');
         }
@@ -742,14 +742,14 @@ public class BotServerTests {
     public void bridgesToOwnerOverAGap(GameTestHelper h) {
         islands(h);
         ServerPlayer p = owner(h);
-        Vec3 at = h.absoluteVec(new Vec3(7.5, 8, 1.5));
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 4, 1.5));
         p.teleportTo(at.x, at.y, at.z);
         p.setOnGround(true);
-        BotEntity b = botAt(h, p, "FOLLOW", "PASSIVE", new Vec3(0.5, 8, 1.5));
+        BotEntity b = botAt(h, p, "FOLLOW", "PASSIVE", new Vec3(0.5, 4, 1.5));
         BotConfig.get().allowTeleport = true;
         b.record().settings.set("followDist", "2");
         b.inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
-        double edge = h.absoluteVec(new Vec3(5, 0, 0)).x, floor = h.absoluteVec(new Vec3(0, 8, 0)).y;
+        double edge = h.absoluteVec(new Vec3(5, 0, 0)).x, floor = h.absoluteVec(new Vec3(0, 4, 0)).y;
         h.onEachTick(() -> p.setOnGround(true));
         h.succeedWhen(() -> {
             check(h, count(b, Items.COBBLESTONE) < 64, "placed no blocks, status " + b.brain.status() + " ownerGround " + p.onGround() + " bot " + h.relativeVec(b.position()) + slice(h));
@@ -761,10 +761,10 @@ public class BotServerTests {
     public void bridgesToEnemyWithFollowOff(GameTestHelper h) {
         islands(h);
         ServerPlayer p = owner(h);
-        BotEntity b = botAt(h, p, "IDLE", "PASSIVE", new Vec3(0.5, 8, 1.5));
+        BotEntity b = botAt(h, p, "IDLE", "PASSIVE", new Vec3(0.5, 4, 1.5));
         b.inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         Mob m = dummy(h, 7, 1);
-        Vec3 at = h.absoluteVec(new Vec3(7.5, 8, 1.5));
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 4, 1.5));
         m.snapTo(at.x, at.y, at.z, 0, 0);
         tough(m);
         b.brain.orderAttack(m);
@@ -791,11 +791,11 @@ public class BotServerTests {
     public void buildSwitchOffPlacesNothing(GameTestHelper h) {
         islands(h);
         ServerPlayer p = owner(h);
-        BotEntity b = botAt(h, p, "IDLE", "PASSIVE", new Vec3(0.5, 8, 1.5));
+        BotEntity b = botAt(h, p, "IDLE", "PASSIVE", new Vec3(0.5, 4, 1.5));
         b.record().settings.set("build", "false");
         b.inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         Mob m = dummy(h, 7, 1);
-        Vec3 at = h.absoluteVec(new Vec3(7.5, 8, 1.5));
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 4, 1.5));
         m.snapTo(at.x, at.y, at.z, 0, 0);
         b.brain.orderAttack(m);
         h.runAfterDelay(120, () -> {
@@ -819,7 +819,7 @@ public class BotServerTests {
         m.setOnGround(false);
         tough(m);
         b.brain.orderAttack(m);
-        h.succeedWhen(() -> check(h, b.getMainHandItem().is(Items.BOW) && count(b, Items.ARROW) < 64, "did not shoot at the flying mob: " + b.getMainHandItem() + " " + b.brain.status()));
+        h.succeedWhen(() -> check(h, b.getMainHandItem().is(Items.BOW) && count(b, Items.ARROW) < 64, "did not shoot at the flying mob: " + b.getMainHandItem() + " " + b.brain.status() + " arrows " + count(b, Items.ARROW) + " los " + b.getSensing().hasLineOfSight(m) + " d " + b.distanceTo(m) + " using " + b.isUsingItem() + " mobY " + m.getY() + " botY " + b.getY()));
     }
 
     @GameTest(maxTicks = 100)
@@ -857,7 +857,7 @@ public class BotServerTests {
         m.snapTo(at.x, at.y, at.z, 0, 0);
         tough(m);
         h.runAfterDelay(15, () -> b.brain.orderAttack(m));
-        h.succeedWhen(() -> check(h, count(b, Items.ENDER_PEARL) < 4 && b.distanceTo(m) < 5, "no pearl chase, distance " + b.distanceTo(m) + " pearls " + count(b, Items.ENDER_PEARL)));
+        h.succeedWhen(() -> check(h, count(b, Items.ENDER_PEARL) < 4 && b.distanceTo(m) < 5, "no pearl chase, los " + b.getSensing().hasLineOfSight(m) + " status " + b.brain.status() + " mobY " + m.getY() + " botY " + b.getY() + " distance " + b.distanceTo(m) + " pearls " + count(b, Items.ENDER_PEARL)));
     }
 
     @GameTest(maxTicks = 500)
