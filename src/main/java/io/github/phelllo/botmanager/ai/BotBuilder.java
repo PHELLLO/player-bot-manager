@@ -5,7 +5,6 @@ import io.github.phelllo.botmanager.inventory.BotGear;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -62,7 +61,7 @@ final class BotBuilder {
         if (!level.setBlockAndUpdate(p, state)) return false;
         stack.shrink(1);
         bot.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
-        level.playSound(null, p, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 0.8f, 1f);
+        level.playSound(null, p, state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8f, 1f);
         cooldown = 4;
         return true;
     }
