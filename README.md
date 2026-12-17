@@ -11,8 +11,12 @@ A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, giv
    - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
    - Mac: `~/Library/Application Support/minecraft/mods`
    - Linux: `~/.minecraft/mods`
-5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.0.0.jar`.
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.1.0.jar`.
 6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
+
+## Command wheel
+
+Hold **R**, move the mouse to **Follow**, **Attack**, **Stay** or **Guard**, and let go. The order goes to all your bots. Attack uses the mob or player you are looking at, Guard uses the spot you are standing on. Let go in the middle to cancel. The key can be changed in Options > Controls.
 
 ## The menu
 
@@ -40,7 +44,8 @@ Pick a bot with `<` `>`.
 ### AI
 - **Commands**: Follow me, Stay here, Come to me, Guard location, Start/Stop patrol, Add patrol point, Clear points, Attack target, Stop attacking, Teleport to me, Sit, Stand, Ride animal, Get off.
   Guard and Add patrol point use the block you are standing on. Attack target uses the mob you are looking at.
-- **Abilities**: Medic, Loot collector, Smart food, Sleep in a bed at night.
+- **Formation**: None, Line, Circle or V shape, for all your bots that are following you.
+- **Abilities**: Medic, Loot collector, Smart food, Sleep in a bed at night, Act like a player (sprint-jump, crouch when you crouch).
 - **Death and respawn**: on/off, next to you or at a saved spot, keep items.
 - **Statistics**: kills, deaths, damage dealt and received, time alive, health.
 
@@ -51,7 +56,14 @@ Pick a bot with `<` `>`.
 - **Bodyguard**: protects you and your other bots first.
 - **Anger**: goes after whoever hurt you, in any mode.
 
-Bots never target their owner or friendly bots. They retreat below 25% health.
+Bots never target their owner or friendly bots. When several enemies attack you, your bots split up between them. **Retreat when health is below 25%** can be switched on or off for each bot.
+
+### Admin
+Type a player's name, then:
+- **Add to hate**: your bots attack that player as soon as they see them (within detection range).
+- **Add to safe**: if that player hits you, your bots hold back. They only fight back after 3 hits within 10 seconds.
+
+Each name has an ON/OFF switch and a Remove button. Bots can't attack players in Creative or Spectator.
 
 ### Teams
 Type a name and press Create team. Select the team to set its color, friendly fire, cooperation, a combat mode for the whole team, and which bots are in it.
@@ -96,10 +108,11 @@ On real Minecraft 26.4 with Fabric Loader 0.20.1 and Fabric API 0.169.3+26.4, us
 - In the real game client: Right Shift opens the menu, every tab draws, mouse clicks on Spawn, Follow, Anger, Items and Delete all work
 - Closing a world and opening it again: all bots back with gear and settings, no duplicates
 - 50 bots at once ran in the test world
+- New in 1.1: retreat switch, splitting between attackers, hate and safe players (with simulated players), line/circle/V formations, the command wheel with the real R key, sprint-jumping, crouching with the owner, eating with food in hand
 
 ## Not tested, and known limitations
 
-- **Multiplayer servers are untested.** The mod was built and tested for singleplayer.
+- **Multiplayer servers are untested.** The mod was built and tested for singleplayer. Hate and safe players were tested with simulated players, not with a second person over LAN or on a server.
 - Not every button and slider was clicked by the automated tests. Many features (teams, presets, combat modes and so on) were tested through the code behind the buttons. Clipboard export/import of presets was not tested end to end.
 - No long play session was run, so there is no memory-leak test over hours. The 50-bot run was on a flat test world; lag on your PC will depend on your hardware.
 - Skins are loaded by each player's own game. File skins only show on a PC that has that PNG.
@@ -107,7 +120,6 @@ On real Minecraft 26.4 with Fabric Loader 0.20.1 and Fabric API 0.169.3+26.4, us
 - A bot throwing a trident keeps its trident; the thrown one cannot be picked up.
 - Bots do not walk through portals. A following bot teleports to you instead.
 - A bot that was riding an animal is off it after you reload the world.
-- Bots have no eating animation, and they sprint but do not sprint-jump like players.
 
 ## Build it yourself
 
