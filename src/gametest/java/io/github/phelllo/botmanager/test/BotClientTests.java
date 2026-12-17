@@ -143,6 +143,97 @@ public class BotClientTests implements FabricClientGameTest {
             String skinStatus = ctx.computeOnClient(mc -> io.github.phelllo.botmanager.client.skin.SkinManager.status(url));
             check(skinStatus.equals("Skin loaded"), "skin from a URL loads, got: " + skinStatus);
 
+            // ---- 1.1: admin page, by clicking it
+            ctx.getInput().pressKey(InputConstants.KEY_RSHIFT);
+            ctx.waitForScreen(BotManagerScreen.class);
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.ADMIN));
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testTypePlayerName("Herobrine"));
+            click(ctx, "addHate");
+            check(world.getServer().computeOnServer(sv -> prefs(sv).is("Herobrine", "HATE")), "Add to hate button adds the player");
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testTypePlayerName("BestFriend"));
+            click(ctx, "addSafe");
+            check(world.getServer().computeOnServer(sv -> prefs(sv).is("BestFriend", "SAFE")), "Add to safe button adds the player");
+            ctx.waitTicks(80);
+            ctx.takeScreenshot("12-admin");
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(60));
+            ctx.waitTicks(10);
+            click(ctx, "pToggle:herobrine");
+            check(world.getServer().computeOnServer(sv -> !prefs(sv).is("Herobrine", "HATE")), "ON/OFF switches a hate player off");
+            click(ctx, "pToggle:herobrine");
+            check(world.getServer().computeOnServer(sv -> prefs(sv).is("Herobrine", "HATE")), "ON/OFF switches a hate player back on");
+            click(ctx, "pRemove:herobrine");
+            check(world.getServer().computeOnServer(sv -> !prefs(sv).players().contains("herobrine")), "Remove takes the player off the list");
+
+            // ---- retreat switch
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.COMBAT));
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(140));
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("13-retreat-switch");
+            click(ctx, "retreat");
+            check(world.getServer().computeOnServer(sv -> !named(sv, "Nova").settings.bool("retreat")), "Retreat switch turns retreating off");
+            click(ctx, "retreat");
+            check(world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.bool("retreat")), "Retreat switch turns retreating back on");
+
+            // ---- formation buttons
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.AI));
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(165));
+            ctx.waitTicks(15);
+            click(ctx, "formation:V");
+            check(world.getServer().computeOnServer(sv -> prefs(sv).formation().equals("V")), "Formation button selects V");
+            ctx.runOnClient(mc -> mc.gui.setScreen(null));
+
+            // Look at each formation from a camera above and in front of the player.
+            double[] base = world.getServer().computeOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                for (BotRecord r : BotManager.ownedBy(sv, p.getUUID())) {
+                    r.settings.set("sleep", "false");
+                    BotManager.setBehavior(r, "FOLLOW");
+                }
+                return new double[]{p.getX(), p.getY(), p.getZ()};
+            });
+            for (String kind : new String[]{"V", "LINE", "CIRCLE"}) {
+                world.getServer().runOnServer(sv -> prefs(sv).setFormation(kind));
+                String at = base[0] + " " + base[1] + " ";
+                world.getServer().runCommand("tp @p " + at + (base[2] + 10) + " 0 0");
+                ctx.waitTicks(12);
+                world.getServer().runCommand("tp @p " + at + (base[2] + 14) + " 0 0");
+                ctx.waitTicks(260);
+                double back = kind.equals("CIRCLE") ? 0 : 4;
+                int[] cam = world.getServer().computeOnServer(sv -> {
+                    var level = sv.overworld();
+                    var stand = new net.minecraft.world.entity.decoration.ArmorStand(level, base[0] + 7, base[1] + 7, base[2] + 14 - back + 7);
+                    stand.setNoGravity(true);
+                    stand.setInvisible(true);
+                    stand.snapTo(base[0] + 7, base[1] + 7, base[2] + 14 - back + 7, 135f, 33f);
+                    stand.setYHeadRot(135f);
+                    level.addFreshEntity(stand);
+                    return new int[]{stand.getId()};
+                });
+                ctx.waitTicks(15);
+                ctx.runOnClient(mc -> mc.setCameraEntity(mc.level.getEntity(cam[0])));
+                ctx.waitTicks(10);
+                ctx.takeScreenshot("14-formation-" + kind.toLowerCase());
+                ctx.runOnClient(mc -> mc.setCameraEntity(mc.player));
+                world.getServer().runOnServer(sv -> sv.overworld().getEntity(cam[0]).discard());
+            }
+
+            // ---- command wheel: hold R, point at Stay, let go
+            ctx.getInput().holdKey(InputConstants.KEY_R);
+            ctx.waitForScreen(io.github.phelllo.botmanager.client.gui.WheelScreen.class);
+            ctx.waitTicks(10);
+            double[] stay = ctx.computeOnClient(mc -> new double[]{mc.getWindow().getScreenWidth() / 2.0, mc.getWindow().getScreenHeight() * 0.78});
+            ctx.getInput().setCursorPos(stay[0], stay[1]);
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("15-command-wheel");
+            ctx.getInput().releaseKey(InputConstants.KEY_R);
+            ctx.waitTicks(25);
+            check(ctx.computeOnClient(mc -> mc.gui.screen() == null), "letting go of R closes the wheel");
+            check(world.getServer().computeOnServer(sv -> BotManager.ownedBy(sv, sv.getPlayerList().getPlayers().get(0).getUUID())
+                    .stream().allMatch(r -> r.settings.behavior().equals("STAY"))), "choosing Stay on the wheel makes every bot stay");
+
             // Rough load check: 50 bots following the player.
             world.getServer().runOnServer(sv -> {
                 BotConfig.get().maxBots = 100;
@@ -187,6 +278,10 @@ public class BotClientTests implements FabricClientGameTest {
         for (BotRecord r : BotManager.ownedBy(server, p.getUUID()))
             if (r.settings.str("name").equals(name)) return r;
         throw new AssertionError("no bot named " + name);
+    }
+
+    static io.github.phelllo.botmanager.world.OwnerPrefs prefs(MinecraftServer server) {
+        return BotManager.data(server).prefs(server.getPlayerList().getPlayers().get(0).getUUID());
     }
 
     static int count(MinecraftServer server) {

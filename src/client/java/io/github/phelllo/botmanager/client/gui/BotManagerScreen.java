@@ -790,6 +790,15 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         return null;
     }
 
+    /** Test helpers: fill in the player-name box and scroll the current tab. */
+    public void testTypePlayerName(String text) {
+        playerName.setValue(text);
+    }
+
+    public void testScroll(int to) {
+        scroll = to;
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
