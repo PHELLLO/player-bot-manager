@@ -11,7 +11,7 @@ A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, giv
    - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
    - Mac: `~/Library/Application Support/minecraft/mods`
    - Linux: `~/.minecraft/mods`
-5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.2.0.jar`.
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.2.1.jar`.
 6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
 
 ## Command wheel
@@ -25,6 +25,8 @@ The game keeps running while the menu is open. Close it with the red X or Esc. T
 ### Home
 All your bots, with face, name, health and status. Search by name, scroll if there are many.
 - **+ Spawn bot** creates a bot next to you.
+- **Tick boxes** (top right of each bot card): tick some bots, then use the Follow / Stay / Guard / Attack buttons above the list, or the R wheel, to order just those. With none ticked, orders go to all bots. **All / None** ticks everything.
+- **Chat messages**: "Nova killed Zombie" and "Titan died" appear in chat. Switch off in Settings.
 - **Delete all** removes all your bots (click twice to confirm).
 - On each bot: **Follow ON/OFF**, **Anger ON/OFF**, **Items** (inventory), **Edit** (customize), **Delete** (click twice). Items of a deleted bot are given back.
 
