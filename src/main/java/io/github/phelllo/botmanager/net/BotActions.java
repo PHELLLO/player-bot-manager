@@ -2,6 +2,7 @@ package io.github.phelllo.botmanager.net;
 
 import io.github.phelllo.botmanager.appearance.BotSettings;
 import io.github.phelllo.botmanager.config.BotConfig;
+import io.github.phelllo.botmanager.combat.BotTargeting;
 import io.github.phelllo.botmanager.entity.BotEntity;
 import io.github.phelllo.botmanager.inventory.BotMenu;
 import io.github.phelllo.botmanager.preset.PresetManager;
@@ -26,6 +27,8 @@ import java.util.UUID;
 public final class BotActions {
     public static void handle(ServerPlayer player, CompoundTag in) {
         String message = run(player, in);
+        // The command wheel has no screen to show its answer in, so it goes to chat.
+        if (in.getStringOr("action", "").equals("all")) player.sendSystemMessage(net.minecraft.network.chat.Component.literal(message));
         if (ServerPlayNetworking.canSend(player, BotNet.State.TYPE)) {
             ServerPlayNetworking.send(player, new BotNet.State(state(player, message)));
         }
@@ -100,6 +103,24 @@ public final class BotActions {
                 String name = preset.getCompoundOrEmpty("settings").getStringOr("name", "Imported");
                 return PresetManager.save(name, preset) ? "Imported preset " + PresetManager.clean(name) : "Could not save preset";
             }
+            case "formation" -> {
+                return data.prefs(player.getUUID()).setFormation(value) ? "" : "Unknown formation";
+            }
+            case "playerAdd" -> {
+                String who = value.strip(), kind = in.getStringOr("key", "");
+                if (who.equalsIgnoreCase(player.getScoreboardName())) return "That's you!";
+                if (!data.prefs(player.getUUID()).add(who, kind)) return "Type a player name (letters, numbers and _)";
+                return "Added " + who + " to " + kind.toLowerCase(java.util.Locale.ROOT) + " players";
+            }
+            case "playerToggle" -> {
+                data.prefs(player.getUUID()).toggle(value);
+                return "";
+            }
+            case "playerRemove" -> {
+                data.prefs(player.getUUID()).remove(value);
+                return "Removed " + value;
+            }
+            case "all" -> { return all(player, value); }
             default -> { }
         }
 
@@ -245,6 +266,43 @@ public final class BotActions {
         return "";
     }
 
+    /** One order for every bot the player owns. Used by the command wheel. */
+    private static String all(ServerPlayer player, String order) {
+        var mine = BotManager.ownedBy(player.level().getServer(), player.getUUID());
+        mine.removeIf(r -> r.dead);
+        if (mine.isEmpty()) return "You don't have any bots right now";
+        String count = mine.size() + (mine.size() == 1 ? " bot" : " bots");
+        switch (order) {
+            case "follow", "stay" -> {
+                for (BotRecord r : mine) {
+                    if (r.entity != null) r.entity.brain.stopAttacking();
+                    BotManager.setBehavior(r, order.equals("follow") ? "FOLLOW" : "STAY");
+                }
+                return count + (order.equals("follow") ? " following you" : " staying");
+            }
+            case "guard" -> {
+                for (BotRecord r : mine) {
+                    if (r.entity == null && !BotManager.bringToOwner(r, player)) continue;
+                    r.guard = player.blockPosition();
+                    BotManager.setBehavior(r, "GUARD");
+                }
+                return count + " guarding this spot";
+            }
+            case "attack" -> {
+                LivingEntity victim = null;
+                for (BotRecord r : mine) if (victim == null && r.entity != null) victim = lookedAt(player, r.entity);
+                if (victim == null) return "Look at the one they should attack, then try again";
+                for (BotRecord r : mine) {
+                    if (r.entity == null || !BotTargeting.valid(r.entity, victim)) continue;
+                    if (r.settings.behavior().equals("SIT")) BotManager.setBehavior(r, "IDLE");
+                    r.entity.brain.orderAttack(victim);
+                }
+                return count + " attacking " + victim.getName().getString();
+            }
+            default -> { return "Unknown order: " + order; }
+        }
+    }
+
     /** The living entity closest to the player's crosshair, ignoring the bot itself and friends. */
     private static LivingEntity lookedAt(ServerPlayer player, BotEntity bot) {
         Vec3 eye = player.getEyePosition();
@@ -301,6 +359,9 @@ public final class BotActions {
         ListTag presets = new ListTag();
         for (String p : PresetManager.list()) presets.add(StringTag.valueOf(p));
         out.put("presets", presets);
+        var prefs = data.prefs(player.getUUID());
+        out.putString("formation", prefs.formation());
+        out.put("players", prefs.players().copy());
         return out;
     }
 }

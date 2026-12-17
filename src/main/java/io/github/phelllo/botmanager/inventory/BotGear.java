@@ -70,6 +70,7 @@ public final class BotGear {
 
     /** Equips the best armor and a shield from the bot's inventory, swapping worse pieces back in. */
     public static void autoEquip(BotEntity bot) {
+        if (bot.brain.eating()) return;
         for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
             ItemStack s = bot.inventory.getItem(i);
             if (s.isEmpty()) continue;

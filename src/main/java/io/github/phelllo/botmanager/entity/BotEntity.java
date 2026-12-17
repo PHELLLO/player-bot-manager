@@ -113,6 +113,7 @@ public class BotEntity extends PathfinderMob {
 
     /** Writes the live state (position, health, effects, equipment, inventory) into the record. */
     public void captureInto(BotRecord r) {
+        brain.cancelEating();
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registryAccess());
         saveWithoutId(out);
         net.minecraft.nbt.CompoundTag t = out.buildResult();
@@ -210,6 +211,7 @@ public class BotEntity extends PathfinderMob {
     }
 
     public java.util.List<ItemStack> takeEverything() {
+        brain.cancelEating();
         java.util.List<ItemStack> out = new java.util.ArrayList<>();
         for (ItemStack stack : inventory.removeAllItems()) if (!stack.isEmpty()) out.add(stack);
         for (EquipmentSlot slot : EquipmentSlot.values()) {

@@ -18,6 +18,11 @@ import java.util.UUID;
 public final class BotWorldData extends SavedData {
     public final Map<UUID, BotRecord> bots = new LinkedHashMap<>();
     public final Map<String, BotTeam> teams = new LinkedHashMap<>();
+    private final Map<UUID, OwnerPrefs> owners = new LinkedHashMap<>();
+
+    public OwnerPrefs prefs(UUID owner) {
+        return owners.computeIfAbsent(owner, id -> new OwnerPrefs(new CompoundTag()));
+    }
 
     public static final SavedDataType<BotWorldData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(BotManagerMod.ID, "bots"),
@@ -37,6 +42,9 @@ public final class BotWorldData extends SavedData {
         ListTag tm = new ListTag();
         for (BotTeam team : teams.values()) tm.add(team.save());
         t.put("teams", tm);
+        CompoundTag o = new CompoundTag();
+        owners.forEach((id, prefs) -> o.put(id.toString(), prefs.tag.copy()));
+        t.put("owners", o);
         return t;
     }
 
@@ -56,6 +64,8 @@ public final class BotWorldData extends SavedData {
             BotTeam team = BotTeam.load((CompoundTag) tm.get(i));
             d.teams.put(team.id, team);
         }
+        CompoundTag o = t.getCompoundOrEmpty("owners");
+        for (String key : o.keySet()) d.owners.put(UUID.fromString(key), new OwnerPrefs(o.getCompoundOrEmpty(key).copy()));
         return d;
     }
 }

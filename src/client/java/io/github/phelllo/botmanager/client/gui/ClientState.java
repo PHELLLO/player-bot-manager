@@ -19,7 +19,12 @@ public final class ClientState {
     public static String message = "";
     public static long messageUntil;
 
+    public static String formation = "NONE";
+    public static net.minecraft.nbt.CompoundTag players = new net.minecraft.nbt.CompoundTag();
+
     public static void accept(CompoundTag data) {
+        formation = data.getStringOr("formation", "NONE");
+        players = data.getCompoundOrEmpty("players");
         bots = compounds(data.getListOrEmpty("bots"));
         teams = compounds(data.getListOrEmpty("teams"));
         ListTag p = data.getListOrEmpty("presets");

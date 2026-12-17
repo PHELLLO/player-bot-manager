@@ -32,11 +32,34 @@ public final class BotManager {
     private static final Random RANDOM = new Random();
 
     /** victim id (player uuid or bot record id) -> who hurt them last. */
-    private record Grudge(UUID attacker, long until) { }
-    private static final Map<UUID, Grudge> grudges = new HashMap<>();
+    private static final Map<UUID, LinkedHashMap<UUID, Long>> grudges = new HashMap<>();
+    /** Recent hits by safe players, keyed by owner + attacker. */
+    private static final Map<String, List<Long>> safeHits = new HashMap<>();
+    public static final int SAFE_HITS = 3;
+    private static final int SAFE_WINDOW = 200;
+
+    /** Direction each owner last walked in; formations line up behind it. */
+    private static final Map<UUID, Heading> headings = new HashMap<>();
+    private record Heading(double x, double z, float yaw) { }
 
     public static void reset() {
         grudges.clear();
+        safeHits.clear();
+        headings.clear();
+    }
+
+    public static float heading(ServerPlayer owner) {
+        Heading h = headings.get(owner.getUUID());
+        if (h == null) {
+            h = new Heading(owner.getX(), owner.getZ(), owner.getYRot());
+            headings.put(owner.getUUID(), h);
+        }
+        double dx = owner.getX() - h.x, dz = owner.getZ() - h.z;
+        if (dx * dx + dz * dz > 0.64) {
+            h = new Heading(owner.getX(), owner.getZ(), (float) Math.toDegrees(Math.atan2(-dx, dz)));
+            headings.put(owner.getUUID(), h);
+        }
+        return h.yaw;
     }
 
     public static BotWorldData data(MinecraftServer server) {
@@ -191,7 +214,11 @@ public final class BotManager {
         }
         BotConfig cfg = BotConfig.get();
         if (cfg.autoSave && ticks % (cfg.autoSaveSeconds * 20) == 0) server.overworld().getDataStorage().scheduleSave();
-        if (ticks % 200 == 0) grudges.values().removeIf(g -> g.until < ticks);
+        if (ticks % 200 == 0) {
+            grudges.values().forEach(m -> m.values().removeIf(until -> until < ticks));
+            grudges.values().removeIf(Map::isEmpty);
+            safeHits.values().removeIf(l -> l.isEmpty() || l.getLast() + SAFE_WINDOW < ticks);
+        }
     }
 
     public static void bringToOwner(BotRecord r) {
@@ -321,14 +348,24 @@ public final class BotManager {
     public static void onDamage(LivingEntity victim, Entity attacker, float amount) {
         if (victim.level().isClientSide()) return;
         if (attacker instanceof BotEntity bot && bot.record() != null) bot.record().damageDealt += amount;
-        UUID key = null;
+        UUID key = null, owner = null;
         if (victim instanceof BotEntity bot && bot.record() != null) {
             bot.record().damageReceived += amount;
             key = bot.record().id;
-        } else if (victim instanceof ServerPlayer p) key = p.getUUID();
-        if (key != null && attacker instanceof LivingEntity && attacker != victim) {
-            grudges.put(key, new Grudge(attacker.getUUID(), victim.level().getServer().getTickCount() + 600));
+            owner = bot.record().owner;
+        } else if (victim instanceof ServerPlayer p) key = owner = p.getUUID();
+        if (key == null || !(attacker instanceof LivingEntity) || attacker == victim) return;
+        MinecraftServer server = victim.level().getServer();
+        long now = server.getTickCount();
+        if (attacker instanceof Player p && data(server).prefs(owner).is(p.getScoreboardName(), OwnerPrefs.SAFE)) {
+            List<Long> hits = safeHits.computeIfAbsent(owner + ":" + p.getUUID(), k -> new ArrayList<>());
+            hits.removeIf(t -> t + SAFE_WINDOW < now);
+            hits.add(now);
+            if (hits.size() < SAFE_HITS) return;
         }
+        LinkedHashMap<UUID, Long> by = grudges.computeIfAbsent(key, k -> new LinkedHashMap<>());
+        by.remove(attacker.getUUID());
+        by.put(attacker.getUUID(), now + 600);
     }
 
     public static void onKillingBlow(LivingEntity victim, Entity attacker) {
@@ -340,10 +377,21 @@ public final class BotManager {
         if (killer instanceof BotEntity bot && bot.record() != null) bot.record().kills++;
     }
 
+    /** Everyone who hurt this victim recently and is still alive, oldest first. */
+    public static List<LivingEntity> attackersOf(UUID victim, ServerLevel level) {
+        Map<UUID, Long> by = grudges.get(victim);
+        if (by == null) return List.of();
+        List<LivingEntity> out = new ArrayList<>();
+        long now = level.getServer().getTickCount();
+        by.forEach((id, until) -> {
+            if (until >= now && level.getEntity(id) instanceof LivingEntity e && e.isAlive()) out.add(e);
+        });
+        return out;
+    }
+
     public static LivingEntity attackerOf(UUID victim, ServerLevel level) {
-        Grudge g = grudges.get(victim);
-        if (g == null || g.until < level.getServer().getTickCount()) return null;
-        return level.getEntity(g.attacker) instanceof LivingEntity e && e.isAlive() ? e : null;
+        List<LivingEntity> all = attackersOf(victim, level);
+        return all.isEmpty() ? null : all.getLast();
     }
 
     public static void forgetAttackers(BotRecord r) {

@@ -18,11 +18,11 @@ import java.nio.file.Files;
 import java.util.*;
 import java.util.function.Consumer;
 
-/** The Player Manager (Right Shift). Eight tabs, drawn by hand in a dark client-style theme. */
+/** The Player Manager (Right Shift). Nine tabs, drawn by hand in a dark client-style theme. */
 public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     public enum Tab {
         HOME("Home", "⌂"), CUSTOMIZE("Customize", "✎"), INVENTORY("Inventory", "▣"), AI("AI", "⚙"),
-        COMBAT("Combat", "⚔"), TEAMS("Teams", "⚑"), PRESETS("Presets", "★"), SETTINGS("Settings", "☰");
+        COMBAT("Combat", "⚔"), ADMIN("Admin", "☠"), TEAMS("Teams", "⚑"), PRESETS("Presets", "★"), SETTINGS("Settings", "☰");
         final String label, icon;
         Tab(String label, String icon) { this.label = label; this.icon = icon; }
     }
@@ -43,7 +43,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     private double dragValue;
     private String armed = "";            // id of a destructive button waiting for its confirming click
     private long armedUntil;
-    private EditBox search, name, url, teamName, presetName;
+    private EditBox search, name, url, teamName, presetName, playerName;
     private String boundBot = "";
     private int fileIndex;
 
@@ -79,6 +79,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         url = box(url, "https://.../skin.png", 500);
         teamName = box(teamName, "Team name", 32);
         presetName = box(presetName, "Preset name", 48);
+        playerName = box(playerName, "Player name", 32);
         ClientState.send("refresh", null, null, null);
     }
 
@@ -106,7 +107,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         hits.clear();
-        for (EditBox b : List.of(search, name, url, teamName, presetName)) b.setVisible(false);
+        for (EditBox b : List.of(search, name, url, teamName, presetName, playerName)) b.setVisible(false);
         float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f);
         open = 1 - (1 - open) * (1 - open);
         g.fill(0, 0, width, height, Ui.mix(0x00000000, 0x90000000, open));
@@ -118,7 +119,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         g.text(font, "PLAYER BOT", px + 14, py + 12 + slide, Ui.PURPLE, false);
         g.text(font, "MANAGER", px + 14, py + 22 + slide, Ui.BLUE, false);
         int ty = py + 40;
-        int th = Math.min(25, (ph - 48) / 8);
+        int th = Math.min(25, (ph - 48) / Tab.values().length);
         for (Tab t : Tab.values()) {
             String id = "tab:" + t;
             float h = anim(id, px + 8, ty, 82, th - 3);
@@ -143,6 +144,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
             case INVENTORY -> inventory(g, y);
             case AI -> ai(g, y);
             case COMBAT -> combat(g, y);
+            case ADMIN -> admin(g, y);
             case TEAMS -> teams(g, y);
             case PRESETS -> presets(g, y);
             case SETTINGS -> settings(g, y);
@@ -510,12 +512,22 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         String guard = b.getStringOr("guard", "");
         y = note(g, "Patrol points: " + b.getIntOr("patrolPoints", 0) + (guard.isEmpty() ? "" : "   Guard post: " + guard)
                 + "\nGuard and Add patrol point use the spot you are standing on. Attack target uses whatever you are looking at.", y);
+        y = heading(g, "Formation (all your following bots)", y);
+        String[][] formations = {{"NONE", "None"}, {"LINE", "Line"}, {"CIRCLE", "Circle"}, {"V", "V shape"}};
+        int fw = (cw - 8 - 9) / 4;
+        for (int i = 0; i < 4; i++) {
+            String[] f = formations[i];
+            button(g, "formation:" + f[0], f[1], cx + i * (fw + 3), y, fw, 20, f[0].equals(ClientState.formation) ? Ui.PURPLE : Ui.FIELD_HOVER,
+                    () -> { ClientState.formation = f[0]; ClientState.send("formation", null, null, f[0]); });
+        }
+        y += 25;
         y = slider(g, "followDist", "Following distance", s.getDoubleOr("followDist", 4), 2, 32, "%.0f blocks", Ui.BLUE, y, v -> set(b, "followDist", Math.round(v)));
         y = heading(g, "Abilities", y);
         y = toggle(g, "medic", "Medic (heals you with potions / golden apples)", s.getBooleanOr("medic", false), y, v -> set(b, "medic", v));
         y = toggle(g, "loot", "Loot collector (picks up everything)", s.getBooleanOr("loot", false), y, v -> set(b, "loot", v));
         y = toggle(g, "smartFood", "Smart food (doesn't waste food)", s.getBooleanOr("smartFood", true), y, v -> set(b, "smartFood", v));
         y = toggle(g, "sleep", "Sleep in a nearby bed at night", s.getBooleanOr("sleep", false), y, v -> set(b, "sleep", v));
+        y = toggle(g, "human", "Act like a player (sprint-jump, crouch with me)", s.getBooleanOr("human", true), y, v -> set(b, "human", v));
         y = heading(g, "Death and respawn", y);
         y = toggle(g, "respawn", "Respawn after death", s.getBooleanOr("respawn", true), y, v -> set(b, "respawn", v));
         y = toggle(g, "respawnAtOwner", "Respawn next to me (off: at saved location)", s.getBooleanOr("respawnAtOwner", true), y, v -> set(b, "respawnAtOwner", v));
@@ -561,9 +573,49 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         if (team != null && !team.getStringOr("combat", "").isEmpty())
             y = note(g, "This bot's team \"" + team.getStringOr("name", "") + "\" forces " + team.getStringOr("combat", "") + " mode. Change that in Teams.", y);
         y = toggle(g, "angerC", "Anger: go after anyone who hurts me, in any mode", s.getBooleanOr("anger", true), y, v -> set(b, "anger", v));
+        y = toggle(g, "retreat", "Retreat when health is below 25%", s.getBooleanOr("retreat", true), y, v -> set(b, "retreat", v));
         y = slider(g, "rangeC", "Detection range", s.getDoubleOr("range", 16), 4, 64, "%.0f blocks", Ui.GREEN, y, v -> set(b, "range", Math.round(v)));
         y = slider(g, "damageC", "Base damage", s.getDoubleOr("damage", 1), 0, 40, "%.1f", Ui.PURPLE, y, v -> set(b, "damage", fmt(v)));
-        y = note(g, "In a fight bots switch weapons, shoot from range if they have a bow and arrows, raise a shield between swings, eat when hurt and retreat below 25% health.", y);
+        y = note(g, "In a fight bots switch weapons, shoot from range if they have a bow and arrows, raise a shield between swings, eat when hurt, and split up when several enemies attack you.", y);
+        return y;
+    }
+
+    private int admin(GuiGraphicsExtractor g, int y) {
+        place(playerName, cx, y + 2, cw - 8);
+        y += 23;
+        int half = (cw - 8 - 4) / 2;
+        button(g, "addHate", "Add to hate", cx, y, half, 20, Ui.RED, () -> addPlayer("HATE"));
+        button(g, "addSafe", "Add to safe", cx + half + 4, y, half, 20, 0xFF15803D, () -> addPlayer("SAFE"));
+        y += 25;
+        y = heading(g, "Hate players", y);
+        y = note(g, "Your bots attack these players as soon as they see them.", y);
+        y = playerRows(g, "HATE", y);
+        y = heading(g, "Safe players", y);
+        y = note(g, "If one of these players hits you, your bots hold back. They only fight back after 3 hits within 10 seconds.", y);
+        return playerRows(g, "SAFE", y);
+    }
+
+    private void addPlayer(String kind) {
+        ClientState.send("playerAdd", null, kind, playerName.getValue());
+        playerName.setValue("");
+    }
+
+    private int playerRows(GuiGraphicsExtractor g, String kind, int y) {
+        boolean any = false;
+        for (String key : new TreeSet<>(ClientState.players.keySet())) {
+            CompoundTag e = ClientState.players.getCompoundOrEmpty(key);
+            if (!e.getStringOr("kind", "").equals(kind)) continue;
+            any = true;
+            boolean on = e.getBooleanOr("on", true);
+            Ui.rounded(g, cx, y, cw - 8, 24, 5, Ui.CARD);
+            g.text(font, font.plainSubstrByWidth(e.getStringOr("name", key), cw - 130), cx + 9, y + 8, on ? Ui.TEXT : Ui.DIM, false);
+            button(g, "pToggle:" + key, on ? "ON" : "OFF", cx + cw - 112, y + 3, 38, 18, on ? 0xFF15803D : Ui.FIELD_HOVER,
+                    () -> ClientState.send("playerToggle", null, null, key));
+            button(g, "pRemove:" + key, "Remove", cx + cw - 70, y + 3, 58, 18, Ui.RED,
+                    () -> ClientState.send("playerRemove", null, null, key));
+            y += 27;
+        }
+        if (!any) y = note(g, "Nobody yet.", y);
         return y;
     }
 

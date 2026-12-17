@@ -1,4 +1,5 @@
 {
+  "key.botmanager.wheel": "Bot command wheel (hold)",
   "key.botmanager.open": "Open Player Bot Manager",
   "key.category.botmanager.main": "Player Bot Manager",
   "entity.botmanager.bot": "Player Bot"

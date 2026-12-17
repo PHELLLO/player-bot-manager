@@ -5,6 +5,7 @@ import io.github.phelllo.botmanager.BotManagerMod;
 import io.github.phelllo.botmanager.client.gui.BotInventoryScreen;
 import io.github.phelllo.botmanager.client.gui.BotManagerScreen;
 import io.github.phelllo.botmanager.client.gui.ClientState;
+import io.github.phelllo.botmanager.client.gui.WheelScreen;
 import io.github.phelllo.botmanager.client.render.BotRenderer;
 import io.github.phelllo.botmanager.entity.BotEntity;
 import io.github.phelllo.botmanager.inventory.BotMenu;
@@ -22,6 +23,7 @@ import net.minecraft.resources.Identifier;
 
 public class BotManagerClient implements ClientModInitializer {
     public static KeyMapping OPEN_KEY;
+    public static KeyMapping WHEEL_KEY;
 
     @Override
     public void onInitializeClient() {
@@ -31,9 +33,13 @@ public class BotManagerClient implements ClientModInitializer {
         MenuScreens.ScreenConstructor<BotMenu, BotInventoryScreen> screen = BotInventoryScreen::new;
         Registry.register(BuiltInClientRegistries.MENU_SCREEN, id, screen);
 
-        OPEN_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.botmanager.open", InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_RSHIFT, KeyMapping.Category.register(Identifier.fromNamespaceAndPath(BotManagerMod.ID, "main"))));
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(BotManagerMod.ID, "main"));
+        OPEN_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.botmanager.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
+        WHEEL_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.botmanager.wheel", InputConstants.Type.KEYBOARD, InputConstants.KEY_R, category));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (WHEEL_KEY.consumeClick()) {
+                if (client.player != null && client.gui.screen() == null) client.gui.setScreen(new WheelScreen());
+            }
             while (OPEN_KEY.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null) client.gui.setScreen(new BotManagerScreen());
             }

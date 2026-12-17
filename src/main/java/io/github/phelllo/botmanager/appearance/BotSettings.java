@@ -14,7 +14,12 @@ public final class BotSettings {
 
     public final CompoundTag tag;
 
-    public BotSettings(CompoundTag tag) { this.tag = tag; }
+    public BotSettings(CompoundTag tag) {
+        this.tag = tag;
+        // Added in 1.1: bots saved by 1.0 get the defaults.
+        if (!tag.contains("retreat")) tag.putBoolean("retreat", true);
+        if (!tag.contains("human")) tag.putBoolean("human", true);
+    }
 
     public static BotSettings create(String name, int color) {
         BotSettings s = new BotSettings(new CompoundTag());
@@ -74,7 +79,7 @@ public final class BotSettings {
                 }
                 case "color" -> tag.putInt(key, Integer.parseInt(value) & 0xFFFFFF);
                 case "slim", "nametag", "glow", "highlight", "particles", "anger", "autoArmor", "autoPickup", "respawn",
-                     "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                     "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human" -> tag.putBoolean(key, Boolean.parseBoolean(value));
                 case "scale" -> tag.putFloat(key, (float) clamp(value, 0.5, 2));
                 case "maxHealth" -> tag.putDouble(key, clamp(value, 1, 1024));
                 case "speed" -> tag.putDouble(key, clamp(value, 0.1, 1));

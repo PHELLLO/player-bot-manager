@@ -493,6 +493,223 @@ public class BotServerTests {
         h.succeedWhen(() -> check(h, b.isSprinting(), "not sprinting"));
     }
 
+    // ---------- 1.1
+    private ServerPlayer other(GameTestHelper h, int x, int z) {
+        ServerPlayer e = h.makeMockServerPlayerInLevel();
+        e.setGameMode(GameType.SURVIVAL);
+        Vec3 at = h.absoluteVec(new Vec3(x + 0.5, 2, z + 0.5));
+        e.teleportTo(at.x, at.y, at.z);
+        return e;
+    }
+
+    @GameTest(maxTicks = 300)
+    public void retreatSwitchControlsRetreating(GameTestHelper h) {
+        floor(h);
+        BotEntity b = bot(h, owner(h), "IDLE", "PASSIVE");
+        BotConfig.get().aiInterval = 10;
+        Mob m = dummy(h, 6, 1);
+        m.setInvulnerable(true);
+        b.brain.orderAttack(m);
+        b.setHealth(2);
+        h.runAfterDelay(5, () -> {
+            check(h, b.brain.status().equals("Retreating"), "should retreat by default, was " + b.brain.status());
+            b.record().settings.set("retreat", "false");
+        });
+        h.runAfterDelay(10, () -> {
+            check(h, b.brain.status().startsWith("Fighting"), "should keep fighting with retreat off, was " + b.brain.status());
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void botsSplitBetweenAttackers(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity a = bot(h, p, "STAY", "DEFENSIVE"), b = bot(h, p, "STAY", "DEFENSIVE");
+        Mob one = dummy(h, 5, 2), two = dummy(h, 2, 5);
+        one.setInvulnerable(true);
+        two.setInvulnerable(true);
+        BotManager.onDamage(p, one, 1);
+        BotManager.onDamage(p, two, 1);
+        h.succeedWhen(() -> {
+            LivingEntity ta = a.brain.target(), tb = b.brain.target();
+            check(h, (ta == one && tb == two) || (ta == two && tb == one), "not split: " + ta + " / " + tb);
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void allBotsShareASingleAttacker(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity a = bot(h, p, "STAY", "DEFENSIVE"), b = bot(h, p, "STAY", "DEFENSIVE");
+        Mob one = dummy(h, 5, 2);
+        one.setInvulnerable(true);
+        BotManager.onDamage(p, one, 1);
+        h.succeedWhen(() -> check(h, a.brain.target() == one && b.brain.target() == one, "both should fight the only attacker"));
+    }
+
+    @GameTest(maxTicks = 300)
+    public void hatedPlayerIsAttackedOnSight(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        ServerPlayer enemy = other(h, 4, 1);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        h.runAfterDelay(25, () -> {
+            check(h, b.brain.target() == null, "attacked a player who is not on any list");
+            BotManager.data(h.getLevel().getServer()).prefs(p.getUUID()).add(enemy.getScoreboardName(), "HATE");
+        });
+        h.runAfterDelay(70, () -> {
+            check(h, b.brain.target() == enemy, "did not attack the hated player, target " + b.brain.target());
+            BotManager.data(h.getLevel().getServer()).prefs(p.getUUID()).toggle(enemy.getScoreboardName());
+        });
+        h.runAfterDelay(110, () -> {
+            check(h, b.brain.target() != enemy, "still attacking after the entry was switched off");
+            enemy.discard();
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void safePlayerGetsThreeHits(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        ServerPlayer friend = other(h, 4, 1);
+        BotManager.data(h.getLevel().getServer()).prefs(p.getUUID()).add(friend.getScoreboardName(), "SAFE");
+        BotManager.onDamage(p, friend, 1);
+        check(h, BotManager.attackerOf(p.getUUID(), h.getLevel()) == null, "retaliated on the first hit");
+        BotManager.onDamage(p, friend, 1);
+        check(h, BotManager.attackerOf(p.getUUID(), h.getLevel()) == null, "retaliated on the second hit");
+        BotManager.onDamage(p, friend, 1);
+        check(h, BotManager.attackerOf(p.getUUID(), h.getLevel()) == friend, "did not retaliate on the third hit");
+        friend.discard();
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
+    public void unlistedPlayerIsTargetedOnFirstHit(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        ServerPlayer stranger = other(h, 4, 1);
+        BotManager.onDamage(p, stranger, 1);
+        check(h, BotManager.attackerOf(p.getUUID(), h.getLevel()) == stranger, "no retaliation against an unlisted player");
+        stranger.discard();
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
+    public void listsAndFormationSurviveSaving(GameTestHelper h) {
+        BotWorldData d = new BotWorldData();
+        java.util.UUID id = java.util.UUID.randomUUID();
+        d.prefs(id).add("Steve", "HATE");
+        d.prefs(id).add("Alex", "SAFE");
+        d.prefs(id).setFormation("V");
+        BotWorldData back = BotWorldData.load(d.save());
+        check(h, back.prefs(id).is("steve", "HATE") && back.prefs(id).is("Alex", "SAFE") && back.prefs(id).formation().equals("V"), "owner data lost");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
+    public void eatsWithFoodInHandAndKeepsShield(GameTestHelper h) {
+        floor(h);
+        BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
+        b.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        b.inventory.setItem(0, new ItemStack(Items.COOKED_BEEF, 5));
+        b.brain.hunger = 4;
+        h.runAfterDelay(12, () -> {
+            check(h, b.getOffhandItem().is(Items.COOKED_BEEF) && b.isUsingItem(), "not holding and eating the food: " + b.getOffhandItem());
+            b.brain.cancelEating();
+            check(h, b.getOffhandItem().is(Items.SHIELD) && count(b, Items.COOKED_BEEF) == 5, "cancelling lost the food or the shield");
+        });
+        h.runAfterDelay(120, () -> {
+            b.brain.cancelEating();
+            check(h, count(b, Items.COOKED_BEEF) < 5 && b.brain.hunger > 4, "never finished a meal");
+            check(h, b.getOffhandItem().is(Items.SHIELD), "shield not back in the off hand");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void sprintJumps(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 7.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        b.record().settings.set("speed", "0.12");
+        double ground = h.absoluteVec(new Vec3(0, 2, 0)).y;
+        h.succeedWhen(() -> check(h, b.isSprinting() && b.getY() > ground + 0.3, "no sprint-jump seen"));
+    }
+
+    @GameTest(maxTicks = 300)
+    public void crouchesWithOwner(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        p.setShiftKeyDown(true);
+        h.runAfterDelay(15, () -> {
+            check(h, b.isCrouching(), "did not crouch with owner");
+            p.setShiftKeyDown(false);
+        });
+        h.runAfterDelay(30, () -> {
+            check(h, !b.isCrouching(), "did not stand up again");
+            h.succeed();
+        });
+    }
+
+    private void formation(GameTestHelper h, String kind, Vec3 ownerAt, double[][] expected) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        Vec3 at = h.absoluteVec(ownerAt);
+        p.teleportTo(at.x, at.y, at.z);
+        p.setYRot(0);
+        BotManager.data(h.getLevel().getServer()).prefs(p.getUUID()).setFormation(kind);
+        BotManager.heading(p);
+        java.util.List<BotEntity> bots = new java.util.ArrayList<>();
+        for (int i = 0; i < expected.length; i++) {
+            BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+            b.record().settings.set("human", "false");
+            bots.add(b);
+        }
+        float yaw = BotManager.heading(p);
+        double rad = Math.toRadians(yaw), fx = -Math.sin(rad), fz = Math.cos(rad);
+        h.succeedWhen(() -> {
+            for (int i = 0; i < expected.length; i++) {
+                double side = expected[i][0], back = expected[i][1];
+                Vec3 slot = p.position().add(-fx * back - fz * side, 0, -fz * back + fx * side);
+                double d = bots.get(i).position().subtract(slot).horizontalDistance();
+                check(h, d < 1.3, kind + ": bot " + i + " is " + d + " from its place");
+            }
+        });
+    }
+
+    @GameTest(maxTicks = 400)
+    public void lineFormation(GameTestHelper h) {
+        formation(h, "LINE", new Vec3(4.5, 2, 4.5), new double[][]{{0, 1.8}, {0, 3.6}});
+    }
+
+    @GameTest(maxTicks = 400)
+    public void circleFormation(GameTestHelper h) {
+        formation(h, "CIRCLE", new Vec3(4, 2, 4), new double[][]{{0, 2.6}, {2.6, 0}, {0, -2.6}, {-2.6, 0}});
+    }
+
+    @GameTest(maxTicks = 400)
+    public void vFormation(GameTestHelper h) {
+        formation(h, "V", new Vec3(4.5, 2, 4.5), new double[][]{{-1.5, 1.5}, {1.5, 1.5}});
+    }
+
+    @GameTest(maxTicks = 300)
+    public void commandWheelOrdersReachEveryBot(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity a = bot(h, p, "IDLE", "PASSIVE"), b = bot(h, p, "IDLE", "PASSIVE");
+        for (String[] order : new String[][]{{"follow", "FOLLOW"}, {"stay", "STAY"}, {"guard", "GUARD"}}) {
+            act(p, null, "all", order[0]);
+            check(h, a.record().settings.behavior().equals(order[1]) && b.record().settings.behavior().equals(order[1]), order[0] + " did not reach both bots");
+        }
+        h.succeed();
+    }
+
     @GameTest(maxTicks = 300)
     public void pathsAvoidLava(GameTestHelper h) {
         floor(h);

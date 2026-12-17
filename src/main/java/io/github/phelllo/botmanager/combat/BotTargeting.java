@@ -34,10 +34,28 @@ public final class BotTargeting {
         if (owner != null && owner.level() != level) owner = null;
         boolean passive = mode.equals("PASSIVE");
 
+        // Players on the owner's hate list are attacked on sight, whatever the combat mode.
+        var prefs = data.prefs(r.owner);
+        java.util.List<LivingEntity> hated = new java.util.ArrayList<>();
+        for (ServerPlayer p : level.players()) {
+            if (prefs.is(p.getScoreboardName(), io.github.phelllo.botmanager.world.OwnerPrefs.HATE) && valid(bot, p)
+                    && bot.distanceTo(p) <= range && bot.getSensing().hasLineOfSight(p)) hated.add(p);
+        }
+        if (!hated.isEmpty()) return spread(bot, data, hated);
+
         // Whoever hurt the owner. Covered by the Anger switch and by every non-passive mode.
         if (r.settings.bool("anger") || !passive) {
-            LivingEntity attacker = BotManager.attackerOf(r.owner, level);
-            if (valid(bot, attacker) && bot.distanceTo(attacker) <= Math.max(range * 2, 32)) return attacker;
+            double reach = Math.max(range * 2, 32);
+            java.util.List<LivingEntity> threats = new java.util.ArrayList<>();
+            for (LivingEntity a : BotManager.attackersOf(r.owner, level))
+                if (valid(bot, a) && bot.distanceTo(a) <= reach) threats.add(a);
+            if (!threats.isEmpty()) {
+                // Once a fight has started, mobs that are still on their way count too.
+                if (owner != null) for (Mob m : level.getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(range),
+                        m -> m.getTarget() != null && m.getTarget().getUUID().equals(r.owner) && valid(bot, m)))
+                    if (!threats.contains(m)) threats.add(m);
+                return spread(bot, data, threats);
+            }
         }
         if (passive) return null;
 
@@ -66,19 +84,34 @@ public final class BotTargeting {
         if (mode.equals("AGGRESSIVE")) return nearestHostile(bot, level, bot.position(), range);
         if (mode.equals("BODYGUARD") && owner != null) {
             // Anything hostile that is hunting the owner, or has come close to them.
-            LivingEntity best = null;
-            double bestDist = Double.MAX_VALUE;
+            java.util.List<LivingEntity> threats = new java.util.ArrayList<>();
             for (Mob m : level.getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(range),
                     m -> m instanceof Enemy && valid(bot, m))) {
-                double d = m.distanceTo(owner);
-                if ((m.getTarget() == owner || d <= 8) && d < bestDist) {
-                    bestDist = d;
-                    best = m;
-                }
+                if (m.getTarget() == owner || m.distanceTo(owner) <= 8) threats.add(m);
             }
-            return best;
+            return threats.isEmpty() ? null : spread(bot, data, threats);
         }
         return null;
+    }
+
+    /** Picks the threat that the fewest of this owner's other bots are already fighting, so bots split up. */
+    private static LivingEntity spread(BotEntity bot, BotWorldData data, java.util.List<LivingEntity> threats) {
+        BotRecord r = bot.record();
+        LivingEntity current = bot.brain.target(), best = null;
+        int bestCount = Integer.MAX_VALUE;
+        double bestScore = Double.MAX_VALUE;
+        for (LivingEntity e : threats) {
+            int count = 0;
+            for (BotRecord o : data.bots.values())
+                if (o != r && o.owner.equals(r.owner) && o.entity != null && !o.dead && o.entity.brain.target() == e) count++;
+            double score = e == current ? -1 : bot.distanceTo(e);
+            if (count < bestCount || (count == bestCount && score < bestScore)) {
+                bestCount = count;
+                bestScore = score;
+                best = e;
+            }
+        }
+        return best;
     }
 
     private static LivingEntity nearestHostile(BotEntity bot, ServerLevel level, Vec3 center, double range) {

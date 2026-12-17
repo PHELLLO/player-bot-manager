@@ -67,6 +67,7 @@ public class BotMenu extends AbstractContainerMenu {
     }
 
     public static void open(ServerPlayer player, BotEntity bot) {
+        bot.brain.cancelEating();
         player.openMenu(new ExtendedMenuProvider<Integer>() {
             @Override
             public Integer getScreenOpeningData(ServerPlayer p) {

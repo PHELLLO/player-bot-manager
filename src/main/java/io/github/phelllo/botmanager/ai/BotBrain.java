@@ -16,6 +16,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Saddleable;
 import net.minecraft.world.entity.animal.Animal;
@@ -42,6 +45,8 @@ public final class BotBrain {
     private ItemEntity drop;
     private int patrolIndex;
     private int eatTicks;
+    private boolean eating;
+    private ItemStack stashedOffhand = ItemStack.EMPTY;
     private int healCooldown;
     private int stuckTicks, stuckCount;
     private Vec3 lastPos = Vec3.ZERO;
@@ -59,6 +64,22 @@ public final class BotBrain {
 
     public LivingEntity target() { return target; }
     public String status() { return status; }
+    public boolean eating() { return eating; }
+
+    /** Puts a half-eaten meal back in the inventory and the real off-hand item back in the hand. */
+    public void cancelEating() {
+        eatTicks = 0;
+        if (!eating) return;
+        eating = false;
+        bot.stopUsingItem();
+        ItemStack food = bot.getItemBySlot(EquipmentSlot.OFFHAND);
+        bot.setItemSlot(EquipmentSlot.OFFHAND, stashedOffhand);
+        stashedOffhand = ItemStack.EMPTY;
+        if (!food.isEmpty()) {
+            ItemStack overflow = bot.inventory.addItem(food);
+            if (!overflow.isEmpty()) bot.spawnAtLocation((ServerLevel) bot.level(), overflow);
+        }
+    }
 
     public void orderAttack(LivingEntity victim) {
         ordered = victim;
@@ -119,13 +140,15 @@ public final class BotBrain {
         }
 
         if (cfg.aiFood) food(level);
+        else cancelEating();
+        crouchLikeOwner(level, r);
         if (r.settings.bool("medic") && bot.tickCount % 10 == 0) medic(level);
         if (healCooldown > 0) healCooldown--;
 
         if (!cfg.aiMovement) {
             status = "AI paused";
             bot.getNavigation().stop();
-            if (target != null && !behavior.equals("SIT")) combat.tick(level, target);
+            if (target != null && !eating && !behavior.equals("SIT")) combat.tick(level, target);
             return;
         }
 
@@ -155,7 +178,7 @@ public final class BotBrain {
             return;
         }
 
-        if (cfg.aiPickup && bot.viewers == 0 && pickup(level, behavior)) return;
+        if (cfg.aiPickup && bot.viewers == 0 && !eating && pickup(level, behavior)) return;
 
         switch (behavior) {
             case "FOLLOW", "COME" -> {
@@ -164,6 +187,11 @@ public final class BotBrain {
                     status = "Waiting for owner";
                     halt();
                 } else {
+                    String formation = BotManager.data(level.getServer()).prefs(r.owner).formation();
+                    if (behavior.equals("FOLLOW") && !formation.equals("NONE")) {
+                        keepFormation(level, owner, formation);
+                        break;
+                    }
                     double keep = behavior.equals("COME") ? 2.5 : r.settings.num("followDist");
                     double d = bot.distanceTo(owner);
                     bot.getLookControl().setLookAt(owner, 10, 40);
@@ -212,6 +240,59 @@ public final class BotBrain {
         }
     }
 
+    private void keepFormation(ServerLevel level, ServerPlayer owner, String formation) {
+        int index = 0, total = 0;
+        for (BotRecord o : BotManager.data(level.getServer()).bots.values()) {
+            if (!o.owner.equals(owner.getUUID()) || o.dead || o.entity == null || o.entity.level() != level || !o.settings.behavior().equals("FOLLOW")) continue;
+            if (o == bot.record()) index = total;
+            total++;
+        }
+        double side, back;
+        switch (formation) {
+            case "LINE" -> { side = 0; back = 1.8 * (index + 1); }
+            case "V" -> {
+                int row = index / 2 + 1;
+                side = (index % 2 == 0 ? -1.5 : 1.5) * row;
+                back = 1.5 * row;
+            }
+            default -> {
+                double radius = Math.max(2.6, total * 1.5 / (2 * Math.PI));
+                double a = 2 * Math.PI * index / Math.max(1, total);
+                side = Math.sin(a) * radius;
+                back = Math.cos(a) * radius;
+            }
+        }
+        double yaw = Math.toRadians(BotManager.heading(owner));
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        Vec3 slot = owner.position().add(-fx * back - fz * side, 0, -fz * back + fx * side);
+        double d = bot.position().subtract(slot).horizontalDistance();
+        status = "Following in formation";
+        if (d > 0.7) {
+            boolean sprint = d > 3.5 || owner.isSprinting();
+            bot.setSprinting(sprint);
+            go(slot, sprint ? 1.35 : 1.0);
+        } else {
+            halt();
+            bot.getLookControl().setLookAt(owner, 10, 40);
+        }
+    }
+
+    private void crouchLikeOwner(ServerLevel level, BotRecord r) {
+        if (bot.isSleeping()) return;
+        ServerPlayer owner = owner(level);
+        boolean crouch = r.settings.bool("human") && target == null && owner != null && owner.isShiftKeyDown()
+                && bot.distanceToSqr(owner) < 100 && !r.settings.behavior().equals("SIT");
+        if (crouch != (bot.getPose() == Pose.CROUCHING)) {
+            bot.setShiftKeyDown(crouch);
+            bot.setPose(crouch ? Pose.CROUCHING : Pose.STANDING);
+        }
+    }
+
+    private void sprintJump() {
+        if (bot.isSprinting() && bot.onGround() && !bot.isPassenger() && !bot.isInWater() && bot.tickCount % 12 == 0
+                && !bot.getNavigation().isDone() && bot.record().settings.bool("human")) bot.getJumpControl().jump();
+    }
+
     private void acquire(ServerLevel level, BotConfig cfg) {
         if (!cfg.aiCombat) {
             target = null;
@@ -232,7 +313,7 @@ public final class BotBrain {
     }
 
     private void fight(ServerLevel level, BotRecord r, String behavior) {
-        boolean critical = bot.getHealth() < bot.getMaxHealth() * 0.25f;
+        boolean critical = r.settings.bool("retreat") && bot.getHealth() < bot.getMaxHealth() * 0.25f;
         if (critical) {
             status = "Retreating";
             combat.reset();
@@ -247,7 +328,7 @@ public final class BotBrain {
             return;
         }
         status = "Fighting " + target.getName().getString();
-        combat.tick(level, target);
+        if (!eating) combat.tick(level, target);
         boolean ranged = combat.usingRanged(target);
         double d = bot.distanceTo(target);
         if (behavior.equals("STAY") || (ranged && d < 14 && bot.getSensing().hasLineOfSight(target))) {
@@ -257,6 +338,7 @@ public final class BotBrain {
             bot.setSprinting(d > 6);
             bot.getNavigation().moveTo(target, 1.25);
         }
+        if (d > 6) sprintJump();
         jumpIfStuck();
     }
 
@@ -274,6 +356,7 @@ public final class BotBrain {
             if (bot.getVehicle() instanceof Mob m) m.getNavigation().moveTo(to.x, to.y, to.z, speed * 1.2);
             else bot.getNavigation().moveTo(to.x, to.y, to.z, speed);
         }
+        sprintJump();
         jumpIfStuck();
     }
 
@@ -322,22 +405,25 @@ public final class BotBrain {
     }
 
     private void food(ServerLevel level) {
-        if (bot.viewers > 0) return;
-        boolean hurt = bot.getHealth() < bot.getMaxHealth() * 0.6f;
-        boolean hungry = hunger <= 6;
-        if (!hurt && !hungry) {
-            eatTicks = 0;
+        if (bot.viewers > 0) {
+            cancelEating();
             return;
         }
-        if (target != null && bot.distanceTo(target) < 4) {
-            eatTicks = 0;
+        boolean hurt = bot.getHealth() < bot.getMaxHealth() * 0.6f;
+        boolean hungry = hunger <= 6;
+        if ((!hurt && !hungry) || (target != null && bot.distanceTo(target) < 4)) {
+            cancelEating();
             return;
         }
         boolean smart = bot.record().settings.bool("smartFood");
         boolean critical = bot.getHealth() < bot.getMaxHealth() * 0.35f;
         // A full bot that is only lightly hurt heals naturally, so smart bots save their food.
         if (smart && hunger >= 18 && !critical) {
-            eatTicks = 0;
+            cancelEating();
+            return;
+        }
+        if (eating) {
+            chew(level);
             return;
         }
         int best = -1;
@@ -354,16 +440,33 @@ public final class BotBrain {
                 best = i;
             }
         }
-        if (best < 0) {
-            eatTicks = 0;
+        if (best < 0) return;
+        // Hold the food in the off hand and use it, like a player does.
+        bot.stopUsingItem();
+        stashedOffhand = bot.getItemBySlot(EquipmentSlot.OFFHAND);
+        bot.setItemSlot(EquipmentSlot.OFFHAND, bot.inventory.getItem(best).split(1));
+        bot.startUsingItem(InteractionHand.OFF_HAND);
+        eating = true;
+        eatTicks = 0;
+    }
+
+    private void chew(ServerLevel level) {
+        ItemStack held = bot.getItemBySlot(EquipmentSlot.OFFHAND);
+        if (!BotGear.isFood(held) || !held.has(DataComponents.FOOD)) {
+            cancelEating();
             return;
         }
+        if (!bot.isUsingItem()) bot.startUsingItem(InteractionHand.OFF_HAND);
         if (++eatTicks % 6 == 0) bot.playSound(SoundEvents.GENERIC_EAT.value(), 0.6f, 1f);
-        if (eatTicks < 32) return;
+        // Finish a little before vanilla's own 32-tick timer would.
+        if (eatTicks < 28) return;
         eatTicks = 0;
-        ItemStack stack = bot.inventory.getItem(best);
-        int nutrition = stack.get(DataComponents.FOOD).nutrition();
-        ItemStack one = stack.split(1);
+        eating = false;
+        bot.stopUsingItem();
+        ItemStack one = held.copy();
+        bot.setItemSlot(EquipmentSlot.OFFHAND, stashedOffhand);
+        stashedOffhand = ItemStack.EMPTY;
+        int nutrition = one.get(DataComponents.FOOD).nutrition();
         ItemStack rest = one.finishUsingItem(level, bot);
         if (!rest.isEmpty()) {
             ItemStack overflow = bot.inventory.addItem(rest);
@@ -374,7 +477,7 @@ public final class BotBrain {
     }
 
     private void medic(ServerLevel level) {
-        if (healCooldown > 0 || bot.viewers > 0) return;
+        if (healCooldown > 0 || bot.viewers > 0 || eating) return;
         ServerPlayer owner = owner(level);
         if (owner == null || !owner.isAlive() || owner.getHealth() > owner.getMaxHealth() * 0.6f || bot.distanceTo(owner) > 12) return;
         for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
