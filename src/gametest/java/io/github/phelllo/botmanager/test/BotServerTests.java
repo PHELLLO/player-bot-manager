@@ -814,7 +814,7 @@ public class BotServerTests {
         b.inventory.setItem(1, new ItemStack(Items.ARROW, 64));
         Mob m = dummy(h, 5, 5);
         m.setNoGravity(true);
-        Vec3 at = h.absoluteVec(new Vec3(5.5, 6.5, 5.5));
+        Vec3 at = h.absoluteVec(new Vec3(5.5, 5.5, 5.5));
         m.snapTo(at.x, at.y, at.z, 0, 0);
         m.setOnGround(false);
         tough(m);
@@ -853,7 +853,7 @@ public class BotServerTests {
         b.applySettings();
         b.inventory.setItem(0, new ItemStack(Items.ENDER_PEARL, 4));
         Mob m = dummy(h, 7, 7);
-        Vec3 at = h.absoluteVec(new Vec3(12.5, 2, 12.5));
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 7.5));
         m.snapTo(at.x, at.y, at.z, 0, 0);
         tough(m);
         h.runAfterDelay(15, () -> b.brain.orderAttack(m));
