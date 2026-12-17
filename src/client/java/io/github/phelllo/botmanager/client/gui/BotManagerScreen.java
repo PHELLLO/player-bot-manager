@@ -309,6 +309,23 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         button(g, "spawn", "+  Spawn bot", cx + cw - 170, y, 96, 22, Ui.PURPLE, () -> ClientState.send("spawn", null, null, null));
         danger(g, "deleteAll", "Delete all", cx + cw - 70, y, 62, 22, () -> ClientState.send("deleteAll", null, null, null));
         y += 28;
+        ClientState.ticked.retainAll(ClientState.bots.stream().map(b -> b.getStringOr("id", "")).collect(java.util.stream.Collectors.toSet()));
+        int ticked = ClientState.ticked.size();
+        g.text(font, ticked == 0 ? "Tick bots to give orders to just them" : ticked + " selected:", cx + 2, y + 6, ticked == 0 ? Ui.DIM : Ui.TEXT, false);
+        if (ticked > 0 || ClientState.bots.size() > 1) {
+            int ox = cx + cw - 8 - 5 * 41 - 4;
+            String[][] orders = {{"follow", "Follow"}, {"stay", "Stay"}, {"guard", "Guard"}, {"attack", "Attack"}};
+            for (int i = 0; i < 4; i++) {
+                String[] o = orders[i];
+                button(g, "sel:" + o[0], o[1], ox + i * 41, y, 38, 18, Ui.BLUE, () -> ClientState.sendAll(o[0]));
+            }
+            boolean all = ticked == ClientState.bots.size();
+            button(g, "sel:all", all ? "None" : "All", ox + 4 * 41, y, 38, 18, Ui.FIELD_HOVER, () -> {
+                ClientState.ticked.clear();
+                if (!all) for (CompoundTag b : ClientState.bots) ClientState.ticked.add(b.getStringOr("id", ""));
+            });
+        }
+        y += 24;
         String q = search.getValue().toLowerCase(Locale.ROOT);
         int shown = 0;
         for (CompoundTag b : ClientState.bots) {
@@ -324,6 +341,10 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
             Ui.rounded(g, cx + 2, y + 6, 3, 46, 1, teamColor);
             face(g, b, cx + 11, y + 8, 28);
             g.text(font, n, cx + 47, y + 7, Ui.TEXT, false);
+            boolean on = ClientState.ticked.contains(id);
+            button(g, "tick:" + id, on ? "x" : "", cx + cw - 8 - 20, y + 6, 14, 14, on ? Ui.PURPLE : Ui.FIELD_HOVER, () -> {
+                if (!ClientState.ticked.remove(id)) ClientState.ticked.add(id);
+            });
             String sub = b.getStringOr("status", "") + (team != null ? "  •  " + team.getStringOr("name", "") : "");
             g.text(font, font.plainSubstrByWidth(sub, cw - 62), cx + 47, y + 19, Ui.DIM, false);
             float hp = b.getFloatOr("health", 0), max = Math.max(1, b.getFloatOr("maxHealth", 20));
@@ -783,6 +804,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y = toggle(g, "cFood", "Eating", c.aiFood, y, v -> config(k -> k.aiFood = v));
         y = toggle(g, "cTp", "Allow teleporting to me", c.allowTeleport, y, v -> config(k -> k.allowTeleport = v));
         y = heading(g, "Visuals", y);
+        y = toggle(g, "cKillMsgs", "Chat messages when a bot kills or dies", c.killMessages, y, v -> config(k -> k.killMessages = v));
         y = toggle(g, "cTags", "Bot name tags", c.nameTags, y, v -> config(k -> k.nameTags = v));
         y = toggle(g, "cHighlight", "Outlines and glowing", c.highlights, y, v -> config(k -> k.highlights = v));
         return y;

@@ -120,7 +120,7 @@ public final class BotActions {
                 data.prefs(player.getUUID()).remove(value);
                 return "Removed " + value;
             }
-            case "all" -> { return all(player, value); }
+            case "all" -> { return all(player, value, in.getStringOr("key", "")); }
             default -> { }
         }
 
@@ -267,9 +267,14 @@ public final class BotActions {
     }
 
     /** One order for every bot the player owns. Used by the command wheel. */
-    private static String all(ServerPlayer player, String order) {
+    private static String all(ServerPlayer player, String order, String only) {
         var mine = BotManager.ownedBy(player.level().getServer(), player.getUUID());
         mine.removeIf(r -> r.dead);
+        // An optional list of bot ids limits the order to the bots the player ticked.
+        if (!only.isEmpty()) {
+            java.util.Set<String> ids = java.util.Set.of(only.split(","));
+            mine.removeIf(r -> !ids.contains(r.id.toString()));
+        }
         if (mine.isEmpty()) return "You don't have any bots right now";
         String count = mine.size() + (mine.size() == 1 ? " bot" : " bots");
         switch (order) {

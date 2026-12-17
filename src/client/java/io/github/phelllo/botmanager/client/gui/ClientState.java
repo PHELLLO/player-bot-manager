@@ -19,6 +19,7 @@ public final class ClientState {
     public static String message = "";
     public static long messageUntil;
 
+    public static final java.util.Set<String> ticked = new java.util.LinkedHashSet<>();
     public static String formation = "NONE";
     public static net.minecraft.nbt.CompoundTag players = new net.minecraft.nbt.CompoundTag();
 
@@ -55,6 +56,12 @@ public final class ClientState {
         if (key != null) t.putString("key", key);
         if (value != null) t.putString("value", value);
         send(t);
+    }
+
+    /** Order for all bots, or only the ticked ones. */
+    public static void sendAll(String order) {
+        ticked.retainAll(bots.stream().map(b -> b.getStringOr("id", "")).collect(java.util.stream.Collectors.toSet()));
+        send("all", null, String.join(",", ticked), order);
     }
 
     public static void send(CompoundTag t) {

@@ -885,6 +885,21 @@ public class BotServerTests {
     }
 
     @GameTest(maxTicks = 300)
+    public void ordersOnlyReachTickedBots(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity a = bot(h, p, "IDLE", "PASSIVE"), b = bot(h, p, "IDLE", "PASSIVE");
+        net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+        t.putString("action", "all");
+        t.putString("value", "stay");
+        t.putString("key", a.record().id.toString());
+        io.github.phelllo.botmanager.net.BotActions.handle(p, t);
+        check(h, a.record().settings.behavior().equals("STAY"), "ticked bot did not get the order");
+        check(h, b.record().settings.behavior().equals("IDLE"), "unticked bot got the order");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
     public void pathsAvoidLava(GameTestHelper h) {
         floor(h);
         for (int z = 0; z < 6; z++) h.setBlock(4, 1, z, Blocks.LAVA);

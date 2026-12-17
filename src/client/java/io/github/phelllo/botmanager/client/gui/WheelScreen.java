@@ -63,7 +63,7 @@ public class WheelScreen extends Screen {
     }
 
     private void finish() {
-        if (selected >= 0) ClientState.send("all", null, null, ORDERS[selected]);
+        if (selected >= 0) ClientState.sendAll(ORDERS[selected]);
         onClose();
     }
 

@@ -259,6 +259,7 @@ public final class BotManager {
         BotRecord r = bot.record();
         if (r.entity != bot) return;
         r.deaths++;
+        tell(r, r.settings.name() + " died");
         if (!r.settings.bool("keepItems")) bot.dropEverything((ServerLevel) bot.level());
         bot.captureInto(r);
         for (String k : List.of("Health", "DeathTime", "HurtTime", "active_effects", "Fire", "fall_distance", "Motion", "sleeping_pos", "Air")) r.entityData.remove(k);
@@ -373,8 +374,18 @@ public final class BotManager {
         onDamage(victim, attacker, before == null ? 0 : before);
     }
 
-    public static void onKill(Entity killer) {
-        if (killer instanceof BotEntity bot && bot.record() != null) bot.record().kills++;
+    public static void onKill(Entity killer, LivingEntity victim) {
+        if (killer instanceof BotEntity bot && bot.record() != null) {
+            bot.record().kills++;
+            if (!(victim instanceof BotEntity)) tell(bot.record(), bot.record().settings.name() + " killed " + victim.getName().getString());
+        }
+    }
+
+    /** Sends a short note to the bot's owner, if kill messages are switched on. */
+    public static void tell(BotRecord r, String text) {
+        if (!BotConfig.get().killMessages || r.entity == null) return;
+        ServerPlayer owner = r.entity.level().getServer().getPlayerList().getPlayer(r.owner);
+        if (owner != null) owner.sendSystemMessage(net.minecraft.network.chat.Component.literal("[Bots] " + text));
     }
 
     /** Everyone who hurt this victim recently and is still alive, oldest first. */

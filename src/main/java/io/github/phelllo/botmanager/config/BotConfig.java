@@ -27,6 +27,7 @@ public final class BotConfig {
     public boolean nameTags = true;
     public boolean highlights = true;
     public boolean allowTeleport = true;
+    public boolean killMessages = true;
 
     public static Path dir() {
         return FabricLoader.getInstance().getConfigDir().resolve("botmanager");
