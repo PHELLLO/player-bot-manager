@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -235,6 +236,38 @@ public class BotClientTests implements FabricClientGameTest {
             check(ctx.computeOnClient(mc -> mc.gui.screen() == null), "letting go of R closes the wheel");
             check(world.getServer().computeOnServer(sv -> BotManager.ownedBy(sv, sv.getPlayerList().getPlayers().get(0).getUUID())
                     .stream().allMatch(r -> r.settings.behavior().equals("STAY"))), "choosing Stay on the wheel makes every bot stay");
+
+            // ---- 1.2: a bot bridging over a gap towards the player
+            world.getServer().runCommand("time set noon");
+            world.getServer().runOnServer(sv -> {
+                var level = sv.overworld();
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                var o = p.blockPosition().offset(0, 40, -30);
+                for (int x = -3; x <= 12; x++) for (int z = -2; z <= 2; z++) if (x < 2 || x > 8) level.setBlock(o.offset(x, 0, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                p.teleportTo(o.getX() + 11.5, o.getY() + 1, o.getZ() + 0.5);
+                BotRecord r = named(sv, "Nova");
+                BotManager.bringToOwner(r, p);
+                r.entity.teleportTo(o.getX() - 1.5, o.getY() + 1, o.getZ() + 0.5);
+                r.entity.inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+                r.settings.set("sleep", "false");
+                BotManager.setBehavior(r, "FOLLOW");
+            });
+            ctx.waitTicks(70);
+            int[] cam2 = world.getServer().computeOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                var stand = new net.minecraft.world.entity.decoration.ArmorStand(sv.overworld(), p.getX() - 5, p.getY() + 4, p.getZ() + 9);
+                stand.setNoGravity(true);
+                stand.setInvisible(true);
+                stand.snapTo(p.getX() - 5, p.getY() + 4, p.getZ() + 9, 160f, 20f);
+                stand.setYHeadRot(160f);
+                sv.overworld().addFreshEntity(stand);
+                return new int[]{stand.getId()};
+            });
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> mc.setCameraEntity(mc.level.getEntity(cam2[0])));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("16-bridging");
+            ctx.runOnClient(mc -> mc.setCameraEntity(mc.player));
 
             // Rough load check: 50 bots following the player.
             world.getServer().runOnServer(sv -> {
