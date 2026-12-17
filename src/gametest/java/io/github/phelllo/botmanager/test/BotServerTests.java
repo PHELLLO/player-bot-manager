@@ -722,6 +722,15 @@ public class BotServerTests {
         for (int x = 0; x < 8; x++) for (int z = 0; z < 4; z++) if (x < 2 || x > 5) h.setBlock(x, 7, z, Blocks.STONE);
     }
 
+    private String slice(GameTestHelper h) {
+        StringBuilder sb = new StringBuilder();
+        for (int y = 11; y >= 5; y--) {
+            sb.append("\ny").append(y).append(' ');
+            for (int x = 0; x < 9; x++) sb.append(h.getBlockState(new net.minecraft.core.BlockPos(x, y, 1)).isAir() ? '.' : '#');
+        }
+        return sb.toString();
+    }
+
     private BotEntity botAt(GameTestHelper h, ServerPlayer p, String behavior, String mode, Vec3 rel) {
         BotEntity b = bot(h, p, behavior, mode);
         Vec3 at = h.absoluteVec(rel);
@@ -743,7 +752,7 @@ public class BotServerTests {
         double edge = h.absoluteVec(new Vec3(5, 0, 0)).x, floor = h.absoluteVec(new Vec3(0, 8, 0)).y;
         h.onEachTick(() -> p.setOnGround(true));
         h.succeedWhen(() -> {
-            check(h, count(b, Items.COBBLESTONE) < 64, "placed no blocks, status " + b.brain.status() + " ownerGround " + p.onGround() + " bot " + h.relativeVec(b.position()));
+            check(h, count(b, Items.COBBLESTONE) < 64, "placed no blocks, status " + b.brain.status() + " ownerGround " + p.onGround() + " bot " + h.relativeVec(b.position()) + slice(h));
             check(h, b.getX() > edge && b.getY() > floor - 0.2, "did not get across, at " + h.relativeVec(b.position()) + " " + b.brain.status());
         });
     }
@@ -759,7 +768,7 @@ public class BotServerTests {
         m.snapTo(at.x, at.y, at.z, 0, 0);
         tough(m);
         b.brain.orderAttack(m);
-        h.succeedWhen(() -> check(h, count(b, Items.COBBLESTONE) < 64 && m.getHealth() < 1000, "never bridged over and hit it, at " + h.relativeVec(b.position()) + " " + b.brain.status() + " blocks " + count(b, Items.COBBLESTONE) + " hp " + m.getHealth() + " dist " + b.distanceTo(m)));
+        h.succeedWhen(() -> check(h, count(b, Items.COBBLESTONE) < 64 && m.getHealth() < 1000, "never bridged over and hit it, at " + h.relativeVec(b.position()) + " " + b.brain.status() + " blocks " + count(b, Items.COBBLESTONE) + " hp " + m.getHealth() + " dist " + b.distanceTo(m) + slice(h)));
     }
 
     @GameTest(maxTicks = 600)
