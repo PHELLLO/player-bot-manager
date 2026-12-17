@@ -225,6 +225,8 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.waitForScreen(io.github.phelllo.botmanager.client.gui.WheelScreen.class);
             ctx.waitTicks(10);
             double[] stay = ctx.computeOnClient(mc -> new double[]{mc.getWindow().getScreenWidth() / 2.0, mc.getWindow().getScreenHeight() * 0.78});
+            ctx.getInput().setCursorPos(stay[0], stay[1] - 5);
+            ctx.waitTicks(5);
             ctx.getInput().setCursorPos(stay[0], stay[1]);
             ctx.waitTicks(10);
             ctx.takeScreenshot("15-command-wheel");

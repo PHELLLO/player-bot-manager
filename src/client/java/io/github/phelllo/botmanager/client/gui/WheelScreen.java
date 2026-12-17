@@ -35,6 +35,7 @@ public class WheelScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
+        selected = underMouse();
         int mx = width / 2, my = height / 2;
         for (int row = -OUTER; row < OUTER; row += 2) {
             int start = 0, run = -2;
@@ -56,15 +57,14 @@ public class WheelScreen extends Screen {
         super.extractRenderState(g);
     }
 
+    private int underMouse() {
+        var window = minecraft.getWindow();
+        return at(minecraft.mouseHandler.getScaledXPos(window), minecraft.mouseHandler.getScaledYPos(window));
+    }
+
     private void finish() {
         if (selected >= 0) ClientState.send("all", null, null, ORDERS[selected]);
         onClose();
-    }
-
-    @Override
-    public void mouseMoved(double x, double y) {
-        selected = at(x, y);
-        super.mouseMoved(x, y);
     }
 
     @Override
@@ -77,6 +77,7 @@ public class WheelScreen extends Screen {
     @Override
     public boolean keyReleased(KeyEvent event) {
         if (BotManagerClient.WHEEL_KEY.matches(event)) {
+            selected = underMouse();
             finish();
             return true;
         }
