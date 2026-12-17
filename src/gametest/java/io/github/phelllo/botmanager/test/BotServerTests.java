@@ -641,7 +641,8 @@ public class BotServerTests {
         p.teleportTo(at.x, at.y, at.z);
         BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
         b.record().settings.set("followDist", "2");
-        b.record().settings.set("speed", "0.12");
+        b.record().settings.set("speed", "0.1");
+        b.applySettings();
         double ground = h.absoluteVec(new Vec3(0, 2, 0)).y;
         h.succeedWhen(() -> check(h, b.isSprinting() && b.getY() > ground + 0.3, "no sprint-jump seen"));
     }
