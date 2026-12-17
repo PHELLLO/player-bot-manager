@@ -743,7 +743,7 @@ public class BotServerTests {
         double edge = h.absoluteVec(new Vec3(5, 0, 0)).x, floor = h.absoluteVec(new Vec3(0, 8, 0)).y;
         h.onEachTick(() -> p.setOnGround(true));
         h.succeedWhen(() -> {
-            check(h, count(b, Items.COBBLESTONE) < 64, "placed no blocks, status " + b.brain.status());
+            check(h, count(b, Items.COBBLESTONE) < 64, "placed no blocks, status " + b.brain.status() + " ownerGround " + p.onGround() + " bot " + h.relativeVec(b.position()));
             check(h, b.getX() > edge && b.getY() > floor - 0.2, "did not get across, at " + h.relativeVec(b.position()) + " " + b.brain.status());
         });
     }
@@ -759,7 +759,7 @@ public class BotServerTests {
         m.snapTo(at.x, at.y, at.z, 0, 0);
         tough(m);
         b.brain.orderAttack(m);
-        h.succeedWhen(() -> check(h, count(b, Items.COBBLESTONE) < 64 && m.getHealth() < 1000, "never bridged over and hit it, at " + h.relativeVec(b.position()) + " " + b.brain.status()));
+        h.succeedWhen(() -> check(h, count(b, Items.COBBLESTONE) < 64 && m.getHealth() < 1000, "never bridged over and hit it, at " + h.relativeVec(b.position()) + " " + b.brain.status() + " blocks " + count(b, Items.COBBLESTONE) + " hp " + m.getHealth() + " dist " + b.distanceTo(m)));
     }
 
     @GameTest(maxTicks = 600)

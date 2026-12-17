@@ -268,7 +268,7 @@ public final class BotBrain {
     }
 
     private boolean throwPearl(ServerLevel level) {
-        if (pearlCooldown > 0 || bot.viewers > 0 || bot.isPassenger() || !target.onGround() || !bot.getSensing().hasLineOfSight(target)) return false;
+        if (pearlCooldown > 0 || bot.viewers > 0 || bot.isPassenger() || Math.abs(target.getY() - bot.getY()) > 3 || !bot.getSensing().hasLineOfSight(target)) return false;
         for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
             ItemStack s = bot.inventory.getItem(i);
             if (!s.is(Items.ENDER_PEARL)) continue;
@@ -347,6 +347,7 @@ public final class BotBrain {
         }
         if (ordered != null && BotTargeting.valid(bot, ordered)) {
             target = ordered;
+            if (bot.tickCount % 20 == 0) combat.selectWeapon(target);
             return;
         }
         ordered = null;

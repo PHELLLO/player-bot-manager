@@ -118,8 +118,15 @@ public final class BotCombat {
         boolean pro = skill.equals("PRO"), easy = skill.equals("EASY");
         boolean shield = !easy && BotGear.isShield(bot.getOffhandItem());
         boolean inRange = canSee && bot.isWithinMeleeAttackRange(target);
-        if (pro && inRange && cooldown == 6 && bot.onGround()) bot.getJumpControl().jump();
-        if (inRange && cooldown <= 0) {
+        // Pro bots jump first and swing on the way down, which is a critical hit.
+        boolean waitForFall = false;
+        if (pro && inRange && cooldown <= 0) {
+            if (bot.onGround()) {
+                bot.getJumpControl().jump();
+                waitForFall = true;
+            } else if (bot.getDeltaMovement().y >= 0) waitForFall = true;
+        }
+        if (inRange && cooldown <= 0 && !waitForFall) {
             dropShield();
             bot.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
             boolean crit = pro && !bot.onGround() && bot.getDeltaMovement().y < 0;
