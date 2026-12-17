@@ -494,6 +494,11 @@ public class BotServerTests {
     }
 
     // ---------- 1.1
+    private void tough(Mob m) {
+        m.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        m.setHealth(1000);
+    }
+
     private ServerPlayer other(GameTestHelper h, int x, int z) {
         ServerPlayer e = h.makeMockServerPlayerInLevel();
         e.setGameMode(GameType.SURVIVAL);
@@ -508,7 +513,7 @@ public class BotServerTests {
         BotEntity b = bot(h, owner(h), "IDLE", "PASSIVE");
         BotConfig.get().aiInterval = 10;
         Mob m = dummy(h, 6, 1);
-        m.setInvulnerable(true);
+        tough(m);
         b.brain.orderAttack(m);
         b.setHealth(2);
         h.runAfterDelay(5, () -> {
@@ -527,8 +532,8 @@ public class BotServerTests {
         ServerPlayer p = owner(h);
         BotEntity a = bot(h, p, "STAY", "DEFENSIVE"), b = bot(h, p, "STAY", "DEFENSIVE");
         Mob one = dummy(h, 5, 2), two = dummy(h, 2, 5);
-        one.setInvulnerable(true);
-        two.setInvulnerable(true);
+        tough(one);
+        tough(two);
         BotManager.onDamage(p, one, 1);
         BotManager.onDamage(p, two, 1);
         h.succeedWhen(() -> {
@@ -543,7 +548,7 @@ public class BotServerTests {
         ServerPlayer p = owner(h);
         BotEntity a = bot(h, p, "STAY", "DEFENSIVE"), b = bot(h, p, "STAY", "DEFENSIVE");
         Mob one = dummy(h, 5, 2);
-        one.setInvulnerable(true);
+        tough(one);
         BotManager.onDamage(p, one, 1);
         h.succeedWhen(() -> check(h, a.brain.target() == one && b.brain.target() == one, "both should fight the only attacker"));
     }
