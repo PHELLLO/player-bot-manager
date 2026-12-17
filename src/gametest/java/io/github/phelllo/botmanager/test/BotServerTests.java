@@ -1265,6 +1265,7 @@ public class BotServerTests {
         int n = io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).size();
         check(h, n == 35, "need 35 soldiers first, got " + n);
         p.getInventory().clearContent();
+        p.setGameMode(GameType.SURVIVAL);
         p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, io.github.phelllo.botmanager.world.NullMode.totem(p));
         h.runAfterDelay(3, () -> {
             check(h, !io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).isEmpty(), "soldiers must survive until the pop");
