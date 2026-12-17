@@ -61,7 +61,7 @@ final class BotBuilder {
         if (!level.setBlockAndUpdate(p, state)) return false;
         stack.shrink(1);
         bot.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
-        level.playSound(null, p, state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8f, 1f);
+        level.playSound(null, p, state.getBlock().getSoundType(state).getPlaceSound(), SoundSource.BLOCKS, 0.8f, 1f);
         cooldown = 4;
         return true;
     }
