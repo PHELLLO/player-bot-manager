@@ -11,7 +11,7 @@ A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, giv
    - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
    - Mac: `~/Library/Application Support/minecraft/mods`
    - Linux: `~/.minecraft/mods`
-5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.1.0.jar`.
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.2.0.jar`.
 6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
 
 ## Command wheel
@@ -42,6 +42,8 @@ Pick a bot with `<` `>`.
 - **Armor and pickup**: auto-equip better armor, auto pickup, what to pick up, pickup radius.
 
 ### AI
+- **Follow me** switch: on = the bot follows you. Off = it stays where it is and only goes after enemies.
+- **Bridge and build up with blocks**: put blocks (cobblestone, dirt, planks...) in the bot's inventory. Over a gap or up to a ledge, the bot bridges or pillars up to reach you (Follow me on) or its enemy (any time). It never uses ores or valuable blocks.
 - **Commands**: Follow me, Stay here, Come to me, Guard location, Start/Stop patrol, Add patrol point, Clear points, Attack target, Stop attacking, Teleport to me, Sit, Stand, Ride animal, Get off.
   Guard and Add patrol point use the block you are standing on. Attack target uses the mob you are looking at.
 - **Formation**: None, Line, Circle or V shape, for all your bots that are following you.
@@ -55,6 +57,8 @@ Pick a bot with `<` `>`.
 - **Aggressive**: attacks hostile mobs in range.
 - **Bodyguard**: protects you and your other bots first.
 - **Anger**: goes after whoever hurt you, in any mode.
+
+**PvP skill**: Easy (slow swings, no shield), Normal, Pro (circles you, jumps for critical hits). Bots hold a totem of undying when low and use it when a hit would kill them. With ender pearls they throw one at an enemy that is far away. Against flying enemies they switch to a bow if they have one and arrows.
 
 Bots never target their owner or friendly bots. When several enemies attack you, your bots split up between them. **Retreat when health is below 25%** can be switched on or off for each bot.
 
@@ -109,6 +113,8 @@ On real Minecraft 26.4 with Fabric Loader 0.20.1 and Fabric API 0.169.3+26.4, us
 - Closing a world and opening it again: all bots back with gear and settings, no duplicates
 - 50 bots at once ran in the test world
 - New in 1.1: retreat switch, splitting between attackers, hate and safe players (with simulated players), line/circle/V formations, the command wheel with the real R key, sprint-jumping, crouching with the owner, eating with food in hand
+
+New in 1.2 (tested): bridging a gap to the owner, bridging to an enemy with Follow me off, building up to a high enemy, build switch off places nothing, bow against a flying mob, totem saves a bot, pearl chase, pro crits, and a photo of a real bridge in the game.
 
 ## Not tested, and known limitations
 
