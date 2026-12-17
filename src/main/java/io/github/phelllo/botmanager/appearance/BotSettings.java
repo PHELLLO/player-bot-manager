@@ -19,6 +19,9 @@ public final class BotSettings {
         // Added in 1.1: bots saved by 1.0 get the defaults.
         if (!tag.contains("retreat")) tag.putBoolean("retreat", true);
         if (!tag.contains("human")) tag.putBoolean("human", true);
+        // Added in 1.2.
+        if (!tag.contains("build")) tag.putBoolean("build", true);
+        if (!tag.contains("skill")) tag.putString("skill", "NORMAL");
     }
 
     public static BotSettings create(String name, int color) {
@@ -79,7 +82,8 @@ public final class BotSettings {
                 }
                 case "color" -> tag.putInt(key, Integer.parseInt(value) & 0xFFFFFF);
                 case "slim", "nametag", "glow", "highlight", "particles", "anger", "autoArmor", "autoPickup", "respawn",
-                     "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                     "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                case "skill" -> { if (!Set.of("EASY", "NORMAL", "PRO").contains(value)) return false; tag.putString(key, value); }
                 case "scale" -> tag.putFloat(key, (float) clamp(value, 0.5, 2));
                 case "maxHealth" -> tag.putDouble(key, clamp(value, 1, 1024));
                 case "speed" -> tag.putDouble(key, clamp(value, 0.1, 1));

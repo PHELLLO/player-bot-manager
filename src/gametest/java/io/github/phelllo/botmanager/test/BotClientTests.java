@@ -74,7 +74,7 @@ public class BotClientTests implements FabricClientGameTest {
             check(behavior.equals("FOLLOW"), "Follow button sets FOLLOW, got " + behavior);
             click(ctx, "follow:" + nova);
             behavior = world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.str("behavior"));
-            check(behavior.equals("STAY"), "Follow button again sets STAY, got " + behavior);
+            check(behavior.equals("IDLE"), "Follow button again turns following off, got " + behavior);
             click(ctx, "spawn");
             check(world.getServer().computeOnServer(sv -> count(sv)) == 5, "Spawn button adds a bot");
             click(ctx, "inv:" + nova);

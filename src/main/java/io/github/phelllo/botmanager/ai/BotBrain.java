@@ -26,6 +26,7 @@ import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -40,6 +41,8 @@ import net.minecraft.world.phys.Vec3;
 public final class BotBrain {
     private final BotEntity bot;
     private final BotCombat combat;
+    private final BotBuilder builder;
+    private int pearlCooldown;
     private LivingEntity target;
     private LivingEntity ordered;
     private ItemEntity drop;
@@ -60,6 +63,7 @@ public final class BotBrain {
     public BotBrain(BotEntity bot) {
         this.bot = bot;
         this.combat = new BotCombat(bot);
+        this.builder = new BotBuilder(bot);
     }
 
     public LivingEntity target() { return target; }
@@ -116,6 +120,8 @@ public final class BotBrain {
             bot.getNavigation().setCanFloat(true);
         }
         r.aliveTicks++;
+        if (pearlCooldown > 0) pearlCooldown--;
+        if (bot.getHealth() < bot.getMaxHealth() * 0.5f) holdTotem();
         if (bot.tickCount % 600 == 0 && hunger > 0) hunger--;
         if (bot.tickCount % 80 == 0 && hunger >= 14 && bot.getHealth() < bot.getMaxHealth()) bot.heal(1);
         if (r.settings.bool("particles") && bot.tickCount % 8 == 0)
@@ -187,6 +193,13 @@ public final class BotBrain {
                     status = "Waiting for owner";
                     halt();
                 } else {
+                    // Over a gap or up to a ledge: build the way there. Not while the owner is in the air.
+                    if (owner.onGround() && builder.tick(level, owner, behavior.equals("COME") ? 2.5 : r.settings.num("followDist"))) {
+                        status = "Building to you";
+                        stuckTicks = 0;
+                        stuckCount = 0;
+                        break;
+                    }
                     String formation = BotManager.data(level.getServer()).prefs(r.owner).formation();
                     if (behavior.equals("FOLLOW") && !formation.equals("NONE")) {
                         keepFormation(level, owner, formation);
@@ -238,6 +251,40 @@ public final class BotBrain {
                 trySleep(level);
             }
         }
+    }
+
+    /** Puts a totem of undying from the inventory into the off hand. */
+    public void holdTotem() {
+        if (eating || bot.viewers > 0 || bot.getOffhandItem().is(Items.TOTEM_OF_UNDYING)) return;
+        for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
+            if (!bot.inventory.getItem(i).is(Items.TOTEM_OF_UNDYING)) continue;
+            ItemStack totem = bot.inventory.getItem(i);
+            bot.stopUsingItem();
+            ItemStack old = bot.getItemBySlot(EquipmentSlot.OFFHAND);
+            bot.inventory.setItem(i, old);
+            bot.setItemSlot(EquipmentSlot.OFFHAND, totem);
+            return;
+        }
+    }
+
+    private boolean throwPearl(ServerLevel level) {
+        if (pearlCooldown > 0 || bot.viewers > 0 || bot.isPassenger() || !target.onGround() || !bot.getSensing().hasLineOfSight(target)) return false;
+        for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
+            ItemStack s = bot.inventory.getItem(i);
+            if (!s.is(Items.ENDER_PEARL)) continue;
+            ItemStack one = s.split(1);
+            ThrownEnderpearl pearl = new ThrownEnderpearl(level, bot, one.copy());
+            double dx = target.getX() - bot.getX(), dz = target.getZ() - bot.getZ();
+            double dy = target.getY() - pearl.getY();
+            float velocity = 1.5f;
+            double flight = Math.sqrt(dx * dx + dz * dz) / velocity;
+            bot.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+            Projectile.spawnProjectileUsingShoot(pearl, level, one, dx, dy + 0.5 * 0.03 * flight * flight * 1.1, dz, velocity, 0.5f);
+            bot.playSound(SoundEvents.ENDER_PEARL_THROW, 1f, 1f);
+            pearlCooldown = 120;
+            return true;
+        }
+        return false;
     }
 
     private void keepFormation(ServerLevel level, ServerPlayer owner, String formation) {
@@ -331,8 +378,21 @@ public final class BotBrain {
         if (!eating) combat.tick(level, target);
         boolean ranged = combat.usingRanged(target);
         double d = bot.distanceTo(target);
-        if (behavior.equals("STAY") || (ranged && d < 14 && bot.getSensing().hasLineOfSight(target))) {
+        boolean flying = !target.onGround() && target.getY() - bot.getY() > 2.5;
+        if (behavior.equals("STAY") || (ranged && d < (flying ? 40 : 14) && bot.getSensing().hasLineOfSight(target))) {
             halt();
+        } else if (!ranged && d > 8 && d < 40 && throwPearl(level)) {
+            halt();
+        } else if (!ranged && builder.tick(level, target, 2.2)) {
+            status = "Building to " + target.getName().getString();
+            stuckTicks = 0;
+            return;
+        } else if (!ranged && d < 3.6 && r.settings.str("skill").equals("PRO")) {
+            // Circle the opponent instead of standing still.
+            bot.getNavigation().stop();
+            float side = (bot.tickCount / 25 + bot.getId()) % 2 == 0 ? 0.55f : -0.55f;
+            bot.getMoveControl().strafe(d > 2.3 ? 0.45f : -0.2f, side);
+            return;
         } else if (--repath <= 0) {
             repath = 8;
             bot.setSprinting(d > 6);

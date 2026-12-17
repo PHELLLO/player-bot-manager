@@ -716,6 +716,165 @@ public class BotServerTests {
         h.succeed();
     }
 
+    // ---------- 1.2
+    /** Two platforms high in the air with a four block gap between them. */
+    private void islands(GameTestHelper h) {
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 4; z++) if (x < 2 || x > 5) h.setBlock(x, 7, z, Blocks.STONE);
+    }
+
+    private BotEntity botAt(GameTestHelper h, ServerPlayer p, String behavior, String mode, Vec3 rel) {
+        BotEntity b = bot(h, p, behavior, mode);
+        Vec3 at = h.absoluteVec(rel);
+        b.snapTo(at.x, at.y, at.z, 0, 0);
+        return b;
+    }
+
+    @GameTest(maxTicks = 600)
+    public void bridgesToOwnerOverAGap(GameTestHelper h) {
+        islands(h);
+        ServerPlayer p = owner(h);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 8, 1.5));
+        p.teleportTo(at.x, at.y, at.z);
+        p.setOnGround(true);
+        BotEntity b = botAt(h, p, "FOLLOW", "PASSIVE", new Vec3(0.5, 8, 1.5));
+        BotConfig.get().allowTeleport = true;
+        b.record().settings.set("followDist", "2");
+        b.inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        double edge = h.absoluteVec(new Vec3(5, 0, 0)).x, floor = h.absoluteVec(new Vec3(0, 8, 0)).y;
+        h.onEachTick(() -> p.setOnGround(true));
+        h.succeedWhen(() -> {
+            check(h, count(b, Items.COBBLESTONE) < 64, "placed no blocks, status " + b.brain.status());
+            check(h, b.getX() > edge && b.getY() > floor - 0.2, "did not get across, at " + h.relativeVec(b.position()) + " " + b.brain.status());
+        });
+    }
+
+    @GameTest(maxTicks = 600)
+    public void bridgesToEnemyWithFollowOff(GameTestHelper h) {
+        islands(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = botAt(h, p, "IDLE", "PASSIVE", new Vec3(0.5, 8, 1.5));
+        b.inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        Mob m = dummy(h, 7, 1);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 8, 1.5));
+        m.snapTo(at.x, at.y, at.z, 0, 0);
+        tough(m);
+        b.brain.orderAttack(m);
+        h.succeedWhen(() -> check(h, count(b, Items.COBBLESTONE) < 64 && m.getHealth() < 1000, "never bridged over and hit it, at " + h.relativeVec(b.position()) + " " + b.brain.status()));
+    }
+
+    @GameTest(maxTicks = 600)
+    public void buildsUpToAHighEnemy(GameTestHelper h) {
+        floor(h);
+        for (int y = 2; y < 7; y++) h.setBlock(6, y, 4, Blocks.STONE);
+        ServerPlayer p = owner(h);
+        BotEntity b = botAt(h, p, "IDLE", "PASSIVE", new Vec3(2.5, 2, 4.5));
+        b.inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        Mob m = dummy(h, 6, 4);
+        Vec3 at = h.absoluteVec(new Vec3(6.5, 7, 4.5));
+        m.snapTo(at.x, at.y, at.z, 0, 0);
+        tough(m);
+        b.brain.orderAttack(m);
+        double high = h.absoluteVec(new Vec3(0, 4.9, 0)).y;
+        h.succeedWhen(() -> check(h, b.getY() > high && count(b, Items.COBBLESTONE) <= 61, "did not build up, at " + h.relativeVec(b.position()) + " " + b.brain.status()));
+    }
+
+    @GameTest(maxTicks = 300)
+    public void buildSwitchOffPlacesNothing(GameTestHelper h) {
+        islands(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = botAt(h, p, "IDLE", "PASSIVE", new Vec3(0.5, 8, 1.5));
+        b.record().settings.set("build", "false");
+        b.inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        Mob m = dummy(h, 7, 1);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 8, 1.5));
+        m.snapTo(at.x, at.y, at.z, 0, 0);
+        b.brain.orderAttack(m);
+        h.runAfterDelay(120, () -> {
+            check(h, count(b, Items.COBBLESTONE) == 64, "placed blocks with building switched off");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 400)
+    public void usesBowOnAFlyingEnemy(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        b.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+        b.inventory.setItem(0, new ItemStack(Items.BOW));
+        b.inventory.setItem(1, new ItemStack(Items.ARROW, 64));
+        Mob m = dummy(h, 5, 5);
+        m.setNoGravity(true);
+        Vec3 at = h.absoluteVec(new Vec3(5.5, 6.5, 5.5));
+        m.snapTo(at.x, at.y, at.z, 0, 0);
+        m.setOnGround(false);
+        tough(m);
+        b.brain.orderAttack(m);
+        h.succeedWhen(() -> check(h, b.getMainHandItem().is(Items.BOW) && count(b, Items.ARROW) < 64, "did not shoot at the flying mob: " + b.getMainHandItem() + " " + b.brain.status()));
+    }
+
+    @GameTest(maxTicks = 100)
+    public void totemSavesABot(GameTestHelper h) {
+        floor(h);
+        BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
+        b.inventory.setItem(0, new ItemStack(Items.TOTEM_OF_UNDYING));
+        h.runAfterDelay(5, () -> {
+            b.hurtServer(h.getLevel(), h.getLevel().damageSources().generic(), 500);
+            check(h, b.isAlive() && !b.record().dead, "bot died while carrying a totem");
+            check(h, count(b, Items.TOTEM_OF_UNDYING) == 0 && !b.getOffhandItem().is(Items.TOTEM_OF_UNDYING), "totem was not used up");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 100)
+    public void holdsTotemWhenLow(GameTestHelper h) {
+        floor(h);
+        BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
+        b.inventory.setItem(0, new ItemStack(Items.TOTEM_OF_UNDYING));
+        b.setHealth(6);
+        h.succeedWhen(() -> check(h, b.getOffhandItem().is(Items.TOTEM_OF_UNDYING), "did not hold the totem"));
+    }
+
+    @GameTest(maxTicks = 300)
+    public void pearlsToARunawayEnemy(GameTestHelper h) {
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) h.setBlock(x, 1, z, Blocks.STONE);
+        ServerPlayer p = owner(h);
+        BotEntity b = botAt(h, p, "IDLE", "PASSIVE", new Vec3(0.5, 2, 0.5));
+        b.record().settings.set("speed", "0.1");
+        b.applySettings();
+        b.inventory.setItem(0, new ItemStack(Items.ENDER_PEARL, 4));
+        Mob m = dummy(h, 7, 7);
+        Vec3 at = h.absoluteVec(new Vec3(12.5, 2, 12.5));
+        m.snapTo(at.x, at.y, at.z, 0, 0);
+        tough(m);
+        h.runAfterDelay(15, () -> b.brain.orderAttack(m));
+        h.succeedWhen(() -> check(h, count(b, Items.ENDER_PEARL) < 4 && b.distanceTo(m) < 5, "no pearl chase, distance " + b.distanceTo(m) + " pearls " + count(b, Items.ENDER_PEARL)));
+    }
+
+    @GameTest(maxTicks = 500)
+    public void proBotJumpsForCrits(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        b.record().settings.set("skill", "PRO");
+        b.record().settings.set("human", "false");
+        Mob m = dummy(h, 2, 2);
+        tough(m);
+        b.brain.orderAttack(m);
+        double ground = h.absoluteVec(new Vec3(0, 2, 0)).y;
+        boolean[] jumped = {false};
+        h.onEachTick(() -> { if (b.getY() > ground + 0.4 && b.distanceTo(m) < 4) jumped[0] = true; });
+        h.succeedWhen(() -> check(h, jumped[0] && m.getHealth() < 1000, "pro bot never jumped while fighting"));
+    }
+
+    @GameTest(maxTicks = 100)
+    public void skillSettingIsValidated(GameTestHelper h) {
+        BotEntity b = bot(h, owner(h), "STAY", "PASSIVE");
+        check(h, b.record().settings.str("skill").equals("NORMAL"), "default skill");
+        check(h, b.record().settings.set("skill", "EASY") && !b.record().settings.set("skill", "GODMODE"), "skill validation");
+        h.succeed();
+    }
+
     @GameTest(maxTicks = 300)
     public void pathsAvoidLava(GameTestHelper h) {
         floor(h);

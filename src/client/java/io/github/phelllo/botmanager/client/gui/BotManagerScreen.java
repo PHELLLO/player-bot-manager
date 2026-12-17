@@ -337,7 +337,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
             boolean follow = s.getStringOr("behavior", "").equals("FOLLOW");
             boolean anger = s.getBooleanOr("anger", false);
             button(g, "follow:" + id, follow ? "Follow ON" : "Follow OFF", bx, by, bw + 15, 19, follow ? 0xFF15803D : Ui.FIELD_HOVER,
-                    () -> ClientState.send(follow ? "stay" : "follow", id, null, null));
+                    () -> ClientState.send(follow ? "idle" : "follow", id, null, null));
             bx += bw + 18;
             button(g, "anger:" + id, anger ? "Anger ON" : "Anger OFF", bx, by, bw + 13, 19, anger ? 0xFF15803D : Ui.FIELD_HOVER,
                     () -> set(b, "anger", !anger));
@@ -494,6 +494,9 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         String behavior = s.getStringOr("behavior", "");
         g.text(font, "Now: " + b.getStringOr("status", ""), cx + 3, y + 2, Ui.GREEN, false);
         y += 14;
+        y = toggle(g, "followMe", "Follow me", behavior.equals("FOLLOW"), y, v -> ClientState.send(v ? "follow" : "idle", id, null, null));
+        y = toggle(g, "build", "Bridge and build up with blocks", s.getBooleanOr("build", true), y, v -> set(b, "build", v));
+        y = note(g, "Put blocks like cobblestone in the bot's inventory. With Follow me on it builds its way to you, with it off it builds its way to enemies.", y);
         y = heading(g, "Commands", y);
         String[][] commands = {
                 {"follow", "Follow me", "FOLLOW"}, {"stay", "Stay here", "STAY"}, {"come", "Come to me", "COME"},
@@ -573,6 +576,16 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         if (team != null && !team.getStringOr("combat", "").isEmpty())
             y = note(g, "This bot's team \"" + team.getStringOr("name", "") + "\" forces " + team.getStringOr("combat", "") + " mode. Change that in Teams.", y);
         y = toggle(g, "angerC", "Anger: go after anyone who hurts me, in any mode", s.getBooleanOr("anger", true), y, v -> set(b, "anger", v));
+        y = heading(g, "PvP skill", y);
+        String[][] skills = {{"EASY", "Easy"}, {"NORMAL", "Normal"}, {"PRO", "Pro"}};
+        int sw = (cw - 8 - 6) / 3;
+        for (int i = 0; i < 3; i++) {
+            String[] k = skills[i];
+            button(g, "skill:" + k[0], k[1], cx + i * (sw + 3), y, sw, 20, k[0].equals(s.getStringOr("skill", "NORMAL")) ? Ui.PURPLE : Ui.FIELD_HOVER,
+                    () -> set(b, "skill", k[0]));
+        }
+        y += 25;
+        y = note(g, "Easy bots swing slowly. Pro bots circle you, jump for crits and hit harder. Give a bot a totem or ender pearls and it uses them.", y);
         y = toggle(g, "retreat", "Retreat when health is below 25%", s.getBooleanOr("retreat", true), y, v -> set(b, "retreat", v));
         y = slider(g, "rangeC", "Detection range", s.getDoubleOr("range", 16), 4, 64, "%.0f blocks", Ui.GREEN, y, v -> set(b, "range", Math.round(v)));
         y = slider(g, "damageC", "Base damage", s.getDoubleOr("damage", 1), 0, 40, "%.1f", Ui.PURPLE, y, v -> set(b, "damage", fmt(v)));

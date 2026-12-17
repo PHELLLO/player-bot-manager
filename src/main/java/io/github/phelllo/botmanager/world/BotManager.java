@@ -204,7 +204,7 @@ public final class BotManager {
                     && BotConfig.get().allowTeleport;
             if (tethered) {
                 if (r.entity == null || r.entity.level() != owner.level()
-                        || (r.entity.distanceToSqr(owner) > 40 * 40 && r.entity.brain.target() == null)) {
+                        || (r.entity.distanceToSqr(owner) > 40 * 40 && r.entity.brain.target() == null && !r.entity.brain.status().startsWith("Building"))) {
                     if (owner.onGround() || r.entity == null) bringToOwner(r, owner);
                 }
             } else if (r.entity == null) {

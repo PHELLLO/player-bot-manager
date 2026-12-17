@@ -190,6 +190,16 @@ public class BotEntity extends PathfinderMob {
     }
 
     @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        // A blow that could be fatal: get the totem into the hand first, like a player would.
+        if (record != null && amount >= getHealth()) {
+            brain.cancelEating();
+            brain.holdTotem();
+        }
+        return super.hurtServer(level, source, amount);
+    }
+
+    @Override
     public void hurtArmor(DamageSource source, float amount) {
         doHurtEquipment(source, amount, EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD);
     }

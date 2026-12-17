@@ -4,6 +4,9 @@ import io.github.phelllo.botmanager.entity.BotEntity;
 import io.github.phelllo.botmanager.inventory.BotGear;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -26,6 +29,7 @@ public final class BotCombat {
     private int cooldown;
     private int charge;
     private int shieldTicks;
+    private static final Identifier CRIT = Identifier.fromNamespaceAndPath("botmanager", "crit");
 
     public BotCombat(BotEntity bot) { this.bot = bot; }
 
@@ -69,7 +73,8 @@ public final class BotCombat {
         String pref = bot.record().settings.str("weapon");
         if (pref.equals("MANUAL") || bot.viewers > 0 || charge > 0) return;
         double dist = bot.distanceTo(target);
-        boolean wantRanged = dist > 7 || (target instanceof Creeper && dist > 3);
+        boolean flying = !target.onGround() && target.getY() - bot.getY() > 2.5;
+        boolean wantRanged = dist > 7 || flying || (target instanceof Creeper && dist > 3);
         ItemStack held = bot.getMainHandItem();
         double best = score(held, target, wantRanged, pref);
         int bestSlot = -1;
@@ -109,15 +114,26 @@ public final class BotCombat {
 
     private void melee(ServerLevel level, LivingEntity target, boolean canSee) {
         double dist = bot.distanceTo(target);
-        boolean shield = BotGear.isShield(bot.getOffhandItem());
-        if (canSee && cooldown <= 0 && bot.isWithinMeleeAttackRange(target)) {
+        String skill = bot.record().settings.str("skill");
+        boolean pro = skill.equals("PRO"), easy = skill.equals("EASY");
+        boolean shield = !easy && BotGear.isShield(bot.getOffhandItem());
+        boolean inRange = canSee && bot.isWithinMeleeAttackRange(target);
+        if (pro && inRange && cooldown == 6 && bot.onGround()) bot.getJumpControl().jump();
+        if (inRange && cooldown <= 0) {
             dropShield();
             bot.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+            boolean crit = pro && !bot.onGround() && bot.getDeltaMovement().y < 0;
+            var damage = bot.getAttribute(Attributes.ATTACK_DAMAGE);
+            if (crit) {
+                damage.addTransientModifier(new AttributeModifier(CRIT, 0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY(0.6), target.getZ(), 12, 0.3, 0.4, 0.3, 0.2);
+            }
             bot.doHurtTarget(level, target);
+            if (crit) damage.removeModifier(CRIT);
             ItemStack held = bot.getMainHandItem();
             if (held.isDamageableItem()) held.hurtAndBreak(1, bot, EquipmentSlot.MAINHAND);
             double speed = Math.max(0.5, bot.getAttributeValue(Attributes.ATTACK_SPEED));
-            cooldown = (int) Math.ceil(20 / speed);
+            cooldown = (int) Math.ceil(20 / speed * (easy ? 1.8 : 1));
             shieldTicks = 0;
         } else if (shield && dist < 6 && cooldown > 3) {
             if (!bot.isUsingItem()) bot.startUsingItem(InteractionHand.OFF_HAND);
