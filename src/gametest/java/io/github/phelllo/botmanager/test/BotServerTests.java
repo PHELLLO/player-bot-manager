@@ -1233,4 +1233,67 @@ public class BotServerTests {
         check(h, !PresetManager.clean("../../evil").contains(".") && !PresetManager.clean("a/b\\c").matches(".*[/\\\\].*"), "unsafe preset name");
         h.succeed();
     }
+
+    @GameTest(maxTicks = 400)
+    public void nullModeSpawnsArmyAndTeam(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        var server = h.getLevel().getServer();
+        String msg = act(p, null, "nullSpawn", "");
+        var soldiers = io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID());
+        check(h, soldiers.size() == 35, "expected 35 NULL soldiers, got " + soldiers.size() + " (" + msg + ")");
+        check(h, soldiers.stream().allMatch(r -> r.settings.str("skin").equals("builtin:null") && r.entity != null), "soldiers need the black skin and an entity");
+        long corrupted = soldiers.stream().filter(r -> r.settings.name().matches("[A-Z0-9]{8}")).count();
+        check(h, corrupted >= 25, "most names should look like 21AXN2KD, got " + corrupted);
+        check(h, soldiers.stream().anyMatch(r -> r.settings.name().equals("SpokeIsHere")), "president Spoke missing");
+        BotTeam team = BotManager.data(server).teams.values().stream().filter(t -> t.name.equals("NULL") && t.owner.equals(p.getUUID().toString())).findFirst().orElse(null);
+        check(h, team != null, "team NULL missing");
+        check(h, soldiers.stream().allMatch(r -> r.settings.str("team").equals(team.id)), "all soldiers must be in team NULL");
+        boolean totem = false;
+        for (ItemStack st : p.getInventory().getNonEquipmentItems()) if (io.github.phelllo.botmanager.world.NullMode.totemOwner(st) != null) totem = true;
+        check(h, totem, "leader did not get the Totem of NULL");
+        check(h, act(p, null, "nullSpawn", "").contains("already"), "second spawn must be refused");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 400)
+    public void nullTotemPopKillsAllAndScattersItems(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        var server = h.getLevel().getServer();
+        act(p, null, "nullSpawn", "");
+        int n = io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).size();
+        check(h, n == 35, "need 35 soldiers first, got " + n);
+        p.getInventory().clearContent();
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, io.github.phelllo.botmanager.world.NullMode.totem(p));
+        h.runAfterDelay(3, () -> {
+            check(h, !io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).isEmpty(), "soldiers must survive until the pop");
+            // A hit that would kill the player: the totem pops for real.
+            p.hurtServer(h.getLevel(), h.getLevel().damageSources().generic(), 1000f);
+            check(h, p.isAlive(), "the totem should have saved the leader");
+        });
+        h.runAfterDelay(8, () -> {
+            check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).isEmpty(), "all NULL soldiers must be gone after the pop");
+            check(h, BotManager.ownedBy(server, p.getUUID()).isEmpty(), "no bot records may remain");
+            check(h, BotManager.data(server).teams.values().stream().noneMatch(t -> t.name.equals("NULL")), "team NULL should be gone");
+            long swords = h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(BlockPos.ZERO)).inflate(40)).stream()
+                    .filter(i -> i.getItem().is(Items.IRON_SWORD) || i.getItem().is(Items.NETHERITE_SWORD)).count();
+            check(h, swords >= 30, "soldier items should be scattered, found swords: " + swords);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void nullSoldierStaysDeadWhenKilled(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        var server = h.getLevel().getServer();
+        act(p, null, "nullSpawn", "");
+        BotRecord r = io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).get(0);
+        r.entity.kill(h.getLevel());
+        h.runAfterDelay(40, () -> {
+            check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).size() == 34, "a killed NULL soldier must not respawn");
+            h.succeed();
+        });
+    }
 }

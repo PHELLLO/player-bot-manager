@@ -73,9 +73,13 @@ public final class BotManager {
     }
 
     public static BotRecord spawn(ServerPlayer owner, CompoundTag preset) {
+        return spawn(owner, preset, false, null);
+    }
+
+    public static BotRecord spawn(ServerPlayer owner, CompoundTag preset, boolean ignoreLimit, java.util.function.Consumer<BotSettings> customize) {
         MinecraftServer server = owner.level().getServer();
         BotWorldData data = data(server);
-        if (data.bots.size() >= BotConfig.get().maxBots) return null;
+        if (!ignoreLimit && data.bots.size() >= BotConfig.get().maxBots) return null;
         int color = COLORS[RANDOM.nextInt(COLORS.length)];
         BotSettings settings = BotSettings.create(uniqueName(data), color);
         if (preset != null) {
@@ -89,6 +93,7 @@ public final class BotManager {
             String b = settings.behavior();
             if (b.equals("PATROL") || b.equals("GUARD") || !BotSettings.BEHAVIORS.contains(b)) settings.tag.putString("behavior", "FOLLOW");
         }
+        if (customize != null) customize.accept(settings);
         BotRecord r = new BotRecord(UUID.randomUUID(), owner.getUUID(), settings);
         ServerLevel level = owner.level();
         if (preset != null) {
@@ -117,7 +122,7 @@ public final class BotManager {
         return "Bot_" + UUID.randomUUID().toString().substring(0, 8);
     }
 
-    private static String uniqueName(BotWorldData data, String wanted) {
+    static String uniqueName(BotWorldData data, String wanted) {
         String n = wanted;
         for (int i = 2; ; i++) {
             final String c = n;
@@ -260,6 +265,14 @@ public final class BotManager {
         if (r.entity != bot) return;
         r.deaths++;
         tell(r, r.settings.name() + " died");
+        if (r.settings.bool("null")) {
+            // NULL soldiers do not come back: they drop everything and are gone.
+            NullMode.scatter(bot, (ServerLevel) bot.level());
+            r.entity = null;
+            data(bot.level().getServer()).bots.remove(r.id);
+            data(bot.level().getServer()).setDirty();
+            return;
+        }
         if (!r.settings.bool("keepItems")) bot.dropEverything((ServerLevel) bot.level());
         bot.captureInto(r);
         for (String k : List.of("Health", "DeathTime", "HurtTime", "active_effects", "Fire", "fall_distance", "Motion", "sleeping_pos", "Air")) r.entityData.remove(k);

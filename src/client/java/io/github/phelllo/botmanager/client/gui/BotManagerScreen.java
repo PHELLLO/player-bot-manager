@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     public enum Tab {
         HOME("Home", "⌂"), CUSTOMIZE("Customize", "✎"), INVENTORY("Inventory", "▣"), AI("AI", "⚙"),
-        COMBAT("Combat", "⚔"), ADMIN("Admin", "☠"), TEAMS("Teams", "⚑"), PRESETS("Presets", "★"), SETTINGS("Settings", "☰");
+        COMBAT("Combat", "⚔"), ADMIN("Admin", "☠"), NULL("NULL", "◼"), TEAMS("Teams", "⚑"), PRESETS("Presets", "★"), SETTINGS("Settings", "☰");
         final String label, icon;
         Tab(String label, String icon) { this.label = label; this.icon = icon; }
     }
@@ -145,6 +145,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
             case AI -> ai(g, y);
             case COMBAT -> combat(g, y);
             case ADMIN -> admin(g, y);
+            case NULL -> nullTab(g, y);
             case TEAMS -> teams(g, y);
             case PRESETS -> presets(g, y);
             case SETTINGS -> settings(g, y);
@@ -627,6 +628,25 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y = heading(g, "Safe players", y);
         y = note(g, "If one of these players hits you, your bots hold back. They only fight back after 3 hits within 10 seconds.", y);
         return playerRows(g, "SAFE", y);
+    }
+
+    private int nullTab(GuiGraphicsExtractor g, int y) {
+        long alive = ClientState.bots.stream().filter(b -> b.getCompoundOrEmpty("settings").getBooleanOr("null", false)).count();
+        int half = (cw - 8 - 4) / 2;
+        button(g, "nullSpawn", "Spawn NULL army (35)", cx, y, half, 22, 0xFF3A1A5C, () -> ClientState.send("nullSpawn", null, null, null));
+        button(g, "nullTotem", "Get another Totem", cx + half + 4, y, half, 22, Ui.FIELD_HOVER, () -> ClientState.send("nullTotem", null, null, null));
+        y += 28;
+        g.text(font, alive == 0 ? "No NULL soldiers out right now" : "NULL soldiers alive: " + alive + " / 35", cx + 2, y + 2, alive == 0 ? Ui.DIM : Ui.TEXT, false);
+        y += 16;
+        y = heading(g, "How it works", y);
+        y = note(g, "Spawning makes 35 black-skinned soldiers with corrupted names, creates the team NULL with you as its leader, and gives you the enchanted Totem of NULL (vanishing curse). Hold the totem in a hand.", y);
+        y = note(g, "When the Totem of NULL pops, every NULL soldier dies for good (no respawn) and all their gear scatters on the ground. Soldiers that are killed one by one also stay dead.", y);
+        y = heading(g, "About NULL (Unstable SMP)", y);
+        y = note(g, "NULL is a faction on the Unstable SMP, also called the NULL Hunters. Its leader was JamatoP and is now SpokeIsHere (Spoke), who carries the Totem of NULL.", y);
+        y = note(g, "Its members are written with blanked-out or corrupted names. The wiki lists a commander and three quartz-rank members as _________, ____X____, ____Y____ and ____Z____. NULL attacked the End Temple in Cindercrest territory.", y);
+        y = heading(g, "What is real and what is made up", y);
+        y = note(g, "From the wiki: the faction, its leaders, the blanked names and the Totem of NULL. Made up for this mod: exactly 35 soldiers, the random names like 21AXN2KD, the black skin with red eyes, and the soldiers' iron gear (Spoke wears netherite).", y);
+        return y;
     }
 
     private void addPlayer(String kind) {

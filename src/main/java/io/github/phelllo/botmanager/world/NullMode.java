@@ -1,0 +1,196 @@
+package io.github.phelllo.botmanager.world;
+
+import io.github.phelllo.botmanager.BotManagerMod;
+import io.github.phelllo.botmanager.entity.BotEntity;
+import io.github.phelllo.botmanager.team.BotTeam;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.Enchantments;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+/**
+ * NULL mode: a black-skinned army of 35 soldiers with corrupted names, bound to one enchanted
+ * Totem of NULL. When that totem pops, every soldier dies for good and all their gear scatters.
+ */
+public final class NullMode {
+    public static final int SIZE = 35;
+    public static final String TEAM = "NULL";
+    public static final String SKIN = "builtin:null";
+    public static final String PRESIDENT = "SpokeIsHere";
+    /** Names that appear (blanked out) on the Unstable SMP wiki's NULL page. */
+    public static final List<String> KNOWN = List.of("_________", "____X____", "____Y____", "____Z____");
+    private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    private static final Random RANDOM = new Random();
+    private static final Map<UUID, Boolean> HAD_TOTEM = new HashMap<>();
+
+    private NullMode() {}
+
+    public static void reset() { HAD_TOTEM.clear(); }
+
+    public static String corruptedName() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 8; i++) b.append(CHARS.charAt(RANDOM.nextInt(CHARS.length())));
+        return b.toString();
+    }
+
+    public static List<BotRecord> soldiers(MinecraftServer server, UUID owner) {
+        List<BotRecord> out = new ArrayList<>();
+        for (BotRecord r : BotManager.ownedBy(server, owner)) if (r.settings.bool("null")) out.add(r);
+        return out;
+    }
+
+    /** Spawns the army, the NULL team and the Totem. Returns a message for the player. */
+    public static String spawn(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        BotWorldData data = BotManager.data(server);
+        if (!soldiers(server, player.getUUID()).isEmpty()) return "Your NULL army is already out. Pop the Totem of NULL to end it.";
+        BotTeam team = null;
+        for (BotTeam t : data.teams.values()) if (t.owner.equals(player.getUUID().toString()) && t.name.equals(TEAM)) team = t;
+        if (team == null) {
+            team = new BotTeam(UUID.randomUUID().toString(), player.getUUID().toString(), TEAM, 0x3A3A3A);
+            data.teams.put(team.id, team);
+        }
+        team.cooperate = true;
+        final String teamId = team.id;
+        List<String> names = new ArrayList<>();
+        names.add(PRESIDENT);
+        names.addAll(KNOWN);
+        while (names.size() < SIZE) {
+            String n = corruptedName();
+            if (!names.contains(n)) names.add(n);
+        }
+        int made = 0;
+        for (String name : names) {
+            boolean president = name.equals(PRESIDENT);
+            BotRecord r = BotManager.spawn(player, null, true, s -> {
+                s.tag.putString("name", BotManager.uniqueName(data, name));
+                s.tag.putString("skin", SKIN);
+                s.tag.putInt("color", 0x222222);
+                s.tag.putString("team", teamId);
+                s.tag.putBoolean("null", true);
+                s.tag.putBoolean("president", president);
+                s.tag.putString("behavior", "FOLLOW");
+            });
+            if (r == null || r.entity == null) continue;
+            equip(r.entity, president);
+            made++;
+        }
+        data.setDirty();
+        if (made == 0) return "Could not spawn NULL soldiers here";
+        give(player);
+        return "NULL rises: " + made + " soldiers under President " + PRESIDENT + ". You lead team NULL and hold the Totem.";
+    }
+
+    private static void equip(BotEntity bot, boolean president) {
+        bot.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(president ? Items.NETHERITE_SWORD : Items.IRON_SWORD));
+        bot.setItemSlot(EquipmentSlot.HEAD, new ItemStack(president ? Items.NETHERITE_HELMET : Items.IRON_HELMET));
+        bot.setItemSlot(EquipmentSlot.CHEST, new ItemStack(president ? Items.NETHERITE_CHESTPLATE : Items.IRON_CHESTPLATE));
+        bot.setItemSlot(EquipmentSlot.LEGS, new ItemStack(president ? Items.NETHERITE_LEGGINGS : Items.IRON_LEGGINGS));
+        bot.setItemSlot(EquipmentSlot.FEET, new ItemStack(president ? Items.NETHERITE_BOOTS : Items.IRON_BOOTS));
+    }
+
+    public static ItemStack totem(ServerPlayer owner) {
+        ItemStack stack = new ItemStack(Items.TOTEM_OF_UNDYING);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Totem of NULL").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("Every NULL soldier is bound to this totem.").withStyle(ChatFormatting.GRAY),
+                Component.literal("When it pops, they all fall.").withStyle(ChatFormatting.GRAY))));
+        CompoundTag tag = new CompoundTag();
+        tag.putString("botmanager_null_totem", owner.getUUID().toString());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        var enchants = owner.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        stack.enchant(enchants.getOrThrow(Enchantments.VANISHING_CURSE), 1);
+        return stack;
+    }
+
+    public static void give(ServerPlayer player) {
+        ItemStack stack = totem(player);
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    }
+
+    /** Returns the owner id written on a Totem of NULL, or null if the stack is not one. */
+    public static UUID totemOwner(ItemStack stack) {
+        if (stack.isEmpty() || !stack.is(Items.TOTEM_OF_UNDYING)) return null;
+        CustomData d = stack.get(DataComponents.CUSTOM_DATA);
+        if (d == null) return null;
+        String s = d.copyTag().getStringOr("botmanager_null_totem", "");
+        try { return s.isEmpty() ? null : UUID.fromString(s); } catch (IllegalArgumentException e) { return null; }
+    }
+
+    public static boolean holdsTotem(ServerPlayer p) {
+        return totemOwner(p.getMainHandItem()) != null || totemOwner(p.getOffhandItem()) != null;
+    }
+
+    /** Detects a popped Totem of NULL: it was in a hand last tick, is gone now, and the pop effects were just applied. */
+    public static void tick(MinecraftServer server) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            boolean has = holdsTotem(p);
+            Boolean had = HAD_TOTEM.put(p.getUUID(), has);
+            if (had != null && had && !has) {
+                MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
+                if (regen != null && regen.getDuration() >= 880) collapse(server, p.getUUID(), p);
+            }
+        }
+    }
+
+    /** The totem popped: every soldier dies for good and their items scatter. Returns how many fell. */
+    public static int collapse(MinecraftServer server, UUID owner, ServerPlayer notify) {
+        BotWorldData data = BotManager.data(server);
+        List<BotRecord> all = soldiers(server, owner);
+        for (BotRecord r : all) {
+            BotEntity bot = r.entity;
+            ServerLevel level = bot != null ? (bot.level() instanceof ServerLevel sl ? sl : null) : BotManager.levelOf(server, r);
+            if (bot == null && level != null) {
+                bot = BotManagerMod.BOT.create(level, EntitySpawnReason.COMMAND);
+                if (bot != null) { bot.restoreFrom(r); bot.setPos(r.x, r.y, r.z); }
+            }
+            if (bot != null && level != null) {
+                level.sendParticles(ParticleTypes.SOUL, bot.getX(), bot.getY() + 1, bot.getZ(), 12, 0.3, 0.6, 0.3, 0.02);
+                scatter(bot, level);
+                bot.discard();
+            }
+            r.entity = null;
+            data.bots.remove(r.id);
+        }
+        data.teams.values().removeIf(t -> t.owner.equals(owner.toString()) && t.name.equals(TEAM));
+        data.setDirty();
+        if (notify != null && !all.isEmpty()) {
+            notify.level().playSound(null, notify.blockPosition(), SoundEvents.WITHER_DEATH, SoundSource.PLAYERS, 0.8f, 0.6f);
+            notify.sendSystemMessage(Component.literal("The Totem of NULL shattered. " + all.size() + " NULL soldiers fell and their items are scattered.")
+                    .withStyle(ChatFormatting.DARK_PURPLE));
+        }
+        return all.size();
+    }
+
+    /** Drops everything the bot carries, flung in random directions. */
+    public static void scatter(BotEntity bot, ServerLevel level) {
+        for (ItemStack stack : bot.takeEverything()) {
+            ItemEntity item = bot.spawnAtLocation(level, stack);
+            if (item != null) item.setDeltaMovement((RANDOM.nextDouble() - 0.5) * 0.5, 0.25 + RANDOM.nextDouble() * 0.2, (RANDOM.nextDouble() - 0.5) * 0.5);
+        }
+    }
+}

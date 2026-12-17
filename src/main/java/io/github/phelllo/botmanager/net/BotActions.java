@@ -48,6 +48,13 @@ public final class BotActions {
                 BotRecord r = BotManager.spawn(player, null);
                 return r == null ? "Bot limit reached (" + BotConfig.get().maxBots + "). Raise it in Settings." : "Spawned " + r.settings.name();
             }
+            case "nullSpawn" -> { return io.github.phelllo.botmanager.world.NullMode.spawn(player); }
+            case "nullTotem" -> {
+                if (io.github.phelllo.botmanager.world.NullMode.soldiers(server, player.getUUID()).isEmpty()) return "Spawn the NULL army first";
+                if (io.github.phelllo.botmanager.world.NullMode.holdsTotem(player)) return "You already hold a Totem of NULL";
+                io.github.phelllo.botmanager.world.NullMode.give(player);
+                return "A new Totem of NULL was added to your inventory";
+            }
             case "deleteAll" -> {
                 var mine = BotManager.ownedBy(server, player.getUUID());
                 mine.forEach(r -> BotManager.delete(player, r));

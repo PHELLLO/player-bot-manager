@@ -83,6 +83,12 @@ public final class SkinManager {
             if (Files.size(file) > MAX_BYTES) throw new IOException("file is larger than 1 MB");
             return Files.readAllBytes(file);
         }
+        if (skin.equals("builtin:null")) {
+            try (var in = SkinManager.class.getResourceAsStream("/assets/botmanager/null_skin.png")) {
+                if (in == null) throw new IOException("built-in NULL skin missing");
+                return in.readAllBytes();
+            }
+        }
         if (skin.startsWith("url:")) {
             URI uri = URI.create(skin.substring(4));
             if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) throw new IOException("URL must start with https://");

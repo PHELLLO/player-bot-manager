@@ -45,10 +45,11 @@ public class BotManagerMod implements ModInitializer {
                 (payload, context) -> BotActions.handle(context.player(), payload.data()));
 
         ServerTickEvents.END_SERVER_TICK.register(BotManager::tick);
+        ServerTickEvents.END_SERVER_TICK.register(io.github.phelllo.botmanager.world.NullMode::tick);
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof BotEntity bot) BotManager.onUnload(bot);
         });
-        ServerLifecycleEvents.SERVER_STARTING.register(server -> BotManager.reset());
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> { BotManager.reset(); io.github.phelllo.botmanager.world.NullMode.reset(); });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             var data = BotManager.data(server);
             data.bots.values().forEach(BotRecord::capture);
