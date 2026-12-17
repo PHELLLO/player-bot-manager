@@ -147,13 +147,15 @@ public final class NullMode {
 
     /** Detects a popped Totem of NULL: it was in a hand last tick, is gone now, and the pop effects were just applied. */
     public static void tick(MinecraftServer server) {
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            boolean has = holdsTotem(p);
-            Boolean had = HAD_TOTEM.put(p.getUUID(), has);
-            if (had != null && had && !has) {
-                MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
-                if (regen != null && regen.getDuration() >= 880) collapse(server, p.getUUID(), p);
-            }
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) watch(server, p);
+    }
+
+    public static void watch(MinecraftServer server, ServerPlayer p) {
+        boolean has = holdsTotem(p);
+        Boolean had = HAD_TOTEM.put(p.getUUID(), has);
+        if (had != null && had && !has) {
+            MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
+            if (regen != null && regen.getDuration() >= 880) collapse(server, p.getUUID(), p);
         }
     }
 
