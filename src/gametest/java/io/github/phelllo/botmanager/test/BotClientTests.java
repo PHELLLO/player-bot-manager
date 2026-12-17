@@ -245,6 +245,7 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.waitTicks(300);
             world.getServer().runOnServer(sv -> System.out.println("CLIENTCHECK 50 bots, average server tick ms: " + sv.getAverageTickTimeNanos() / 1e6));
 
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.HOME));
             ctx.getInput().pressKey(InputConstants.KEY_RSHIFT);
             ctx.waitForScreen(BotManagerScreen.class);
             ctx.waitTicks(30);
