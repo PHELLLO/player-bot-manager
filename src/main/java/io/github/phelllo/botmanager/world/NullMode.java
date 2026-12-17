@@ -129,7 +129,7 @@ public final class NullMode {
 
     public static void give(ServerPlayer player) {
         ItemStack stack = totem(player);
-        if (!player.getInventory().add(stack)) player.drop(stack, false);
+        if (!player.getInventory().add(stack)) player.spawnAtLocation(player.level(), stack);
     }
 
     /** Returns the owner id written on a Totem of NULL, or null if the stack is not one. */
