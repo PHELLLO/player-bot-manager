@@ -311,7 +311,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y += 28;
         ClientState.ticked.retainAll(ClientState.bots.stream().map(b -> b.getStringOr("id", "")).collect(java.util.stream.Collectors.toSet()));
         int ticked = ClientState.ticked.size();
-        g.text(font, ticked == 0 ? "Tick bots to give orders to just them" : ticked + " selected:", cx + 2, y + 6, ticked == 0 ? Ui.DIM : Ui.TEXT, false);
+        g.text(font, ticked == 0 ? "Tick: pick bots" : ticked + " ticked:", cx + 2, y + 6, ticked == 0 ? Ui.DIM : Ui.TEXT, false);
         if (ticked > 0 || ClientState.bots.size() > 1) {
             int ox = cx + cw - 8 - 5 * 41 - 4;
             String[][] orders = {{"follow", "Follow"}, {"stay", "Stay"}, {"guard", "Guard"}, {"attack", "Attack"}};
