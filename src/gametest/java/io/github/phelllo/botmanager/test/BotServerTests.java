@@ -1446,7 +1446,7 @@ public class BotServerTests {
     public void survivalPresetsDoNotCopyItems(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
-        p.gameMode.setGameModeForPlayer(GameType.SURVIVAL, null);
+        p.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
         BotEntity b = bot(h, p, "STAY", "PASSIVE");
         b.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
         b.inventory.setItem(9, new ItemStack(Items.DIAMOND, 30));
