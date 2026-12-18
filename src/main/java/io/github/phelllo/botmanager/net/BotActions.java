@@ -152,6 +152,16 @@ public final class BotActions {
                     if (key.equals("maxHealth")) bot.setHealth(bot.getMaxHealth());
                 }
             }
+            case "job" -> {
+                if (!r.settings.set("job", value)) return "Unknown job";
+                if (value.equals("NONE")) return "Job cleared";
+                net.minecraft.core.BlockPos c = bot != null ? bot.blockPosition() : net.minecraft.core.BlockPos.containing(r.x, r.y, r.z);
+                r.settings.tag.putInt("jobX", c.getX());
+                r.settings.tag.putInt("jobY", c.getY());
+                r.settings.tag.putInt("jobZ", c.getZ());
+                BotManager.setBehavior(r, "IDLE");
+                return name + " will work here. Give it " + (value.equals("WOOD") ? "an axe" : value.equals("MINE") ? "a pickaxe" : "seeds (optional)") + ".";
+            }
             case "team" -> {
                 if (!value.isEmpty()) {
                     BotTeam t = data.teams.get(value);
@@ -210,19 +220,23 @@ public final class BotActions {
                 CompoundTag preset = PresetManager.load(value);
                 if (preset == null) return "Could not read preset " + value;
                 if (bot == null) return name + " isn't in the world right now";
-                for (var stack : bot.takeEverything()) player.spawnAtLocation(player.level(), stack);
+                boolean withItems = player.isCreative();
+                if (withItems) for (var stack : bot.takeEverything()) player.spawnAtLocation(player.level(), stack);
                 CompoundTag saved = preset.getCompoundOrEmpty("settings");
                 for (String key : saved.keySet()) {
                     if (key.equals("team") || key.equals("behavior")) continue;
                     r.settings.tag.put(key, saved.get(key).copy());
                 }
-                r.entityData = preset.getCompoundOrEmpty("entity").copy();
-                for (String k : new String[]{"Pos", "Motion", "Rotation", "UUID", "Passengers", "sleeping_pos"}) r.entityData.remove(k);
-                double x = bot.getX(), y = bot.getY(), z = bot.getZ();
-                bot.restoreFrom(r);
-                bot.snapTo(x, y, z);
+                if (withItems) {
+                    r.entityData = preset.getCompoundOrEmpty("entity").copy();
+                    for (String k : new String[]{"Pos", "Motion", "Rotation", "UUID", "Passengers", "sleeping_pos"}) r.entityData.remove(k);
+                    double x = bot.getX(), y = bot.getY(), z = bot.getZ();
+                    bot.restoreFrom(r);
+                    bot.snapTo(x, y, z);
+                }
                 bot.applySettings();
-                return "Loaded " + value + " onto " + r.settings.name() + ". Its previous items were dropped next to you.";
+                return withItems ? "Loaded " + value + " onto " + r.settings.name() + ". Its previous items were dropped next to you."
+                        : "Loaded the settings of " + value + " onto " + r.settings.name() + ". Items only copy in Creative mode.";
             }
             case "presetExport" -> {
                 return "";

@@ -59,11 +59,13 @@ public final class BotBrain {
     private int mountTicks;
     public int hunger = 20;
     private String status = "Idle";
+    private final BotJobs jobs;
 
     public BotBrain(BotEntity bot) {
         this.bot = bot;
         this.combat = new BotCombat(bot);
         this.builder = new BotBuilder(bot);
+        this.jobs = new BotJobs(bot);
     }
 
     public LivingEntity target() { return target; }
@@ -186,6 +188,10 @@ public final class BotBrain {
         }
 
         if (cfg.aiPickup && bot.viewers == 0 && !eating && pickup(level, behavior)) return;
+        if (!eating && bot.viewers == 0 && jobs.tick(level, r, behavior)) {
+            status = jobs.status();
+            return;
+        }
 
         switch (behavior) {
             case "FOLLOW", "COME" -> {

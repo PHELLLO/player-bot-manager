@@ -172,10 +172,11 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(140));
             ctx.waitTicks(15);
             ctx.takeScreenshot("13-retreat-switch");
+            check(world.getServer().computeOnServer(sv -> !named(sv, "Nova").settings.bool("retreat")), "Retreating is off by default");
             click(ctx, "retreat");
-            check(world.getServer().computeOnServer(sv -> !named(sv, "Nova").settings.bool("retreat")), "Retreat switch turns retreating off");
+            check(world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.bool("retreat")), "Retreat switch turns retreating on");
             click(ctx, "retreat");
-            check(world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.bool("retreat")), "Retreat switch turns retreating back on");
+            check(world.getServer().computeOnServer(sv -> !named(sv, "Nova").settings.bool("retreat")), "Retreat switch turns retreating back off");
 
             // ---- formation buttons
             ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.AI));

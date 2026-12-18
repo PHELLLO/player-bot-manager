@@ -77,4 +77,9 @@ public final class PresetManager {
             return false;
         }
     }
+
+    /** Items only travel with a preset or duplicate in Creative mode, so survival players can't copy gear for free. */
+    public static void stripItems(CompoundTag entity) {
+        for (String k : new String[]{"BotItems", "equipment", "ArmorItems", "HandItems"}) entity.remove(k);
+    }
 }

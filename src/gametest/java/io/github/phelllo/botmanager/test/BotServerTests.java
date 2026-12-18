@@ -428,6 +428,7 @@ public class BotServerTests {
     public void retreatsWhenCritical(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "IDLE", "AGGRESSIVE");
+        b.record().settings.set("retreat", "true");
         Mob m = dummy(h, 3, 3);
         h.runAfterDelay(5, () -> b.setHealth(3));
         h.succeedWhen(() -> {
@@ -511,13 +512,15 @@ public class BotServerTests {
     public void retreatSwitchControlsRetreating(GameTestHelper h) {
         floor(h);
         BotEntity b = bot(h, owner(h), "IDLE", "PASSIVE");
+        check(h, !b.record().settings.bool("retreat"), "retreating must be off by default");
+        b.record().settings.set("retreat", "true");
         BotConfig.get().aiInterval = 10;
         Mob m = dummy(h, 6, 1);
         tough(m);
         b.brain.orderAttack(m);
         b.setHealth(2);
         h.runAfterDelay(5, () -> {
-            check(h, b.brain.status().equals("Retreating"), "should retreat by default, was " + b.brain.status());
+            check(h, b.brain.status().equals("Retreating"), "should retreat when switched on, was " + b.brain.status());
             b.record().settings.set("retreat", "false");
         });
         h.runAfterDelay(10, () -> {
@@ -1201,6 +1204,7 @@ public class BotServerTests {
     public void presetsRecreateBots(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
+        p.setGameMode(GameType.CREATIVE);
         BotEntity b = bot(h, p, "STAY", "AGGRESSIVE");
         b.record().settings.set("color", "12345");
         b.record().settings.set("maxHealth", "44");
@@ -1376,6 +1380,97 @@ public class BotServerTests {
         check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, a.getUUID()).size() == 35, "A's army must survive B's totem");
         check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, b.getUUID()).isEmpty(), "B's army is gone");
         check(h, BotManager.data(server).teams.values().stream().anyMatch(t -> t.name.equals("NULL") && t.owner.equals(a.getUUID().toString())), "A keeps team NULL");
+        h.succeed();
+    }
+
+    private BotEntity worker(GameTestHelper h, ServerPlayer p, ItemStack tool, String job) {
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        if (!tool.isEmpty()) b.inventory.setItem(0, tool);
+        act(p, b.record(), "job", job);
+        check(h, b.record().settings.behavior().equals("IDLE") && b.record().settings.str("job").equals(job), "job action sets the job");
+        return b;
+    }
+
+    @GameTest(maxTicks = 700)
+    public void jobChopsWood(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = worker(h, p, new ItemStack(Items.IRON_AXE), "WOOD");
+        h.setBlock(4, 2, 4, Blocks.OAK_LOG);
+        h.setBlock(4, 3, 4, Blocks.OAK_LOG);
+        h.succeedWhen(() -> {
+            check(h, h.getBlockState(new BlockPos(4, 2, 4)).isAir() && h.getBlockState(new BlockPos(4, 3, 4)).isAir(), "both logs should be chopped, status " + b.brain.status());
+            check(h, count(b, Items.OAK_LOG) >= 2, "the bot keeps the logs");
+        });
+    }
+
+    @GameTest(maxTicks = 700)
+    public void jobMinesOre(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = worker(h, p, new ItemStack(Items.IRON_PICKAXE), "MINE");
+        h.setBlock(4, 2, 4, Blocks.IRON_ORE);
+        h.succeedWhen(() -> {
+            check(h, h.getBlockState(new BlockPos(4, 2, 4)).isAir(), "ore should be mined, status " + b.brain.status());
+            check(h, count(b, Items.RAW_IRON) >= 1, "the bot keeps the raw iron");
+        });
+    }
+
+    @GameTest(maxTicks = 700)
+    public void jobWithoutPickaxeMinesNothing(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = worker(h, p, ItemStack.EMPTY, "MINE");
+        h.setBlock(4, 2, 4, Blocks.IRON_ORE);
+        h.runAfterDelay(300, () -> {
+            check(h, !h.getBlockState(new BlockPos(4, 2, 4)).isAir(), "iron ore can't be mined by hand");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 700)
+    public void jobHarvestsAndReplants(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = worker(h, p, new ItemStack(Items.WHEAT_SEEDS, 2), "FARM");
+        h.setBlock(4, 1, 4, Blocks.FARMLAND);
+        h.getLevel().setBlock(h.absolutePos(new BlockPos(4, 2, 4)), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7), 3);
+        h.succeedWhen(() -> {
+            var state = h.getBlockState(new BlockPos(4, 2, 4));
+            check(h, state.is(Blocks.WHEAT) && state.getValue(net.minecraft.world.level.block.CropBlock.AGE) == 0, "wheat should be replanted, status " + b.brain.status());
+            check(h, count(b, Items.WHEAT) >= 1, "the bot keeps the wheat");
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void survivalPresetsDoNotCopyItems(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        p.setGameMode(GameType.SURVIVAL);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        b.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
+        b.inventory.setItem(9, new ItemStack(Items.DIAMOND, 30));
+        act(p, b.record(), "duplicate", "");
+        var mine = BotManager.ownedBy(h.getLevel().getServer(), p.getUUID());
+        BotRecord copy = mine.stream().filter(r -> r != b.record()).findFirst().orElse(null);
+        check(h, copy != null && copy.entity != null, "duplicate exists");
+        check(h, count(copy.entity, Items.DIAMOND) == 0 && !copy.entity.getMainHandItem().is(Items.NETHERITE_SWORD), "survival duplicates must not copy items");
+        check(h, count(b, Items.DIAMOND) == 30, "the original keeps its items");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
+    public void clipboardPresetRoundTrip(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        b.record().settings.set("name", "ClipBot");
+        String text = PresetManager.fromRecord(b.record(), "").toString();
+        PresetManager.delete("ClipBot");
+        check(h, act(p, null, "presetImport", text).startsWith("Imported"), "import from clipboard text");
+        check(h, PresetManager.list().contains("ClipBot"), "imported preset is saved");
+        check(h, act(p, null, "presetImport", "not a preset").contains("doesn't contain"), "garbage is refused");
+        PresetManager.delete("ClipBot");
         h.succeed();
     }
 }

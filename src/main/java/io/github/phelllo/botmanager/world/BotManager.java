@@ -99,6 +99,7 @@ public final class BotManager {
         if (preset != null) {
             r.entityData = preset.getCompoundOrEmpty("entity").copy();
             for (String k : List.of("Pos", "Motion", "Rotation", "UUID", "Passengers", "sleeping_pos")) r.entityData.remove(k);
+            if (!owner.isCreative()) io.github.phelllo.botmanager.preset.PresetManager.stripItems(r.entityData);
         }
         BlockPos at = spotNear(owner);
         place(r, level, at);

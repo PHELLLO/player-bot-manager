@@ -17,7 +17,11 @@ public final class BotSettings {
     public BotSettings(CompoundTag tag) {
         this.tag = tag;
         // Added in 1.1: bots saved by 1.0 get the defaults.
-        if (!tag.contains("retreat")) tag.putBoolean("retreat", true);
+        // Retreating is off unless the player turns it on (1.5: older bots are switched off once).
+        if (!tag.contains("retreatV2")) {
+            tag.putBoolean("retreat", false);
+            tag.putBoolean("retreatV2", true);
+        }
         if (!tag.contains("human")) tag.putBoolean("human", true);
         // Added in 1.2.
         if (!tag.contains("build")) tag.putBoolean("build", true);
@@ -83,6 +87,8 @@ public final class BotSettings {
                 case "color" -> tag.putInt(key, Integer.parseInt(value) & 0xFFFFFF);
                 case "slim", "nametag", "glow", "highlight", "particles", "anger", "autoArmor", "autoPickup", "respawn",
                      "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                case "job" -> { if (!io.github.phelllo.botmanager.ai.BotJobs.JOBS.contains(value)) return false; tag.putString(key, value); }
+                case "jobRadius" -> tag.putDouble(key, clamp(value, 3, 24));
                 case "skill" -> { if (!Set.of("EASY", "NORMAL", "PRO").contains(value)) return false; tag.putString(key, value); }
                 case "scale" -> tag.putFloat(key, (float) clamp(value, 0.5, 2));
                 case "maxHealth" -> tag.putDouble(key, clamp(value, 1, 1024));

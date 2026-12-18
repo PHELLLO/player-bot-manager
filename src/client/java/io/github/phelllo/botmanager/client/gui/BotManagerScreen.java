@@ -547,6 +547,17 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         }
         y += 25;
         y = slider(g, "followDist", "Following distance", s.getDoubleOr("followDist", 4), 2, 32, "%.0f blocks", Ui.BLUE, y, v -> set(b, "followDist", Math.round(v)));
+        y = heading(g, "Job (works around where you pick it)", y);
+        String job = s.getStringOr("job", "NONE");
+        String[][] jobList = {{"NONE", "No job"}, {"WOOD", "Chop wood"}, {"MINE", "Mine"}, {"FARM", "Farm"}};
+        int jw = (cw - 8 - 9) / 4;
+        for (int i = 0; i < 4; i++) {
+            String[] j = jobList[i];
+            button(g, "job:" + j[0], j[1], cx + i * (jw + 3), y, jw, 20, j[0].equals(job) ? Ui.PURPLE : Ui.FIELD_HOVER, () -> ClientState.send("job", id, null, j[0]));
+        }
+        y += 25;
+        y = slider(g, "jobRadius", "Work radius", s.getDoubleOr("jobRadius", 10), 3, 24, "%.0f blocks", Ui.BLUE, y, v -> set(b, "jobRadius", Math.round(v)));
+        y = note(g, "Chop wood needs an axe, Mine needs a pickaxe (it digs ores and stone it can reach), Farm harvests ripe wheat, carrots, potatoes and beetroot and replants. The bot keeps what it collects and stands still when nothing is left.", y);
         y = heading(g, "Abilities", y);
         y = toggle(g, "medic", "Medic (heals you with potions / golden apples)", s.getBooleanOr("medic", false), y, v -> set(b, "medic", v));
         y = toggle(g, "loot", "Loot collector (picks up everything)", s.getBooleanOr("loot", false), y, v -> set(b, "loot", v));
@@ -608,7 +619,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         }
         y += 25;
         y = note(g, "Easy bots swing slowly. Pro bots circle you, jump for crits and hit harder. Give a bot a totem or ender pearls and it uses them.", y);
-        y = toggle(g, "retreat", "Retreat when health is below 25%", s.getBooleanOr("retreat", true), y, v -> set(b, "retreat", v));
+        y = toggle(g, "retreat", "Retreat when health is below 25% (off by default)", s.getBooleanOr("retreat", false), y, v -> set(b, "retreat", v));
         y = slider(g, "rangeC", "Detection range", s.getDoubleOr("range", 16), 4, 64, "%.0f blocks", Ui.GREEN, y, v -> set(b, "range", Math.round(v)));
         y = slider(g, "damageC", "Base damage", s.getDoubleOr("damage", 1), 0, 40, "%.1f", Ui.PURPLE, y, v -> set(b, "damage", fmt(v)));
         y = note(g, "In a fight bots switch weapons, shoot from range if they have a bow and arrows, raise a shield between swings, eat when hurt, and split up when several enemies attack you.", y);
