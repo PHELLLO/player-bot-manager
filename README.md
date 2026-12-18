@@ -82,6 +82,10 @@ Type a name and press Create team. Select the team to set its color, friendly fi
 ### Settings
 Bot limit, defaults for new bots, respawn delay, autosave, how often the AI thinks (raise it if you lag), switches for each AI system, name tags, outlines and glow.
 
+## NULL mode (new in 1.3.0)
+Open the **NULL** tab and press **Spawn NULL army (35)**. You get 35 black-skinned soldiers with corrupted names (like `21AXN2KD`), led by President `SpokeIsHere`, in a team called NULL where you are the leader, plus an enchanted **Totem of NULL** (vanishing curse). Hold it in a hand. When it pops (you take a deadly hit), every NULL soldier dies for good and all their gear scatters. Soldiers killed one by one also stay dead. "Get another Totem" gives a new one while the army lives.
+From the Unstable SMP wiki: the NULL faction, its leaders (JamatoP, now SpokeIsHere), the blanked names `_________`, `____X____`, `____Y____`, `____Z____`, and the Totem of NULL. Made up here: 35 soldiers, random names, black skin with red eyes, the iron/netherite gear (free items). The wiki did not confirm real soldier names.
+
 ## Configuration files
 
 Everything can be changed from the Settings tab. The files are in your Minecraft folder:
