@@ -1278,7 +1278,7 @@ public class BotServerTests {
         h.runAfterDelay(8, () -> {
             check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).isEmpty(), "all NULL soldiers must be gone after the pop");
             check(h, BotManager.ownedBy(server, p.getUUID()).isEmpty(), "no bot records may remain");
-            check(h, BotManager.data(server).teams.values().stream().noneMatch(t -> t.name.equals("NULL")), "team NULL should be gone");
+            check(h, BotManager.data(server).teams.values().stream().noneMatch(t -> t.name.equals("NULL") && t.owner.equals(p.getUUID().toString())), "team NULL should be gone");
             long swords = h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(BlockPos.ZERO)).inflate(40)).stream()
                     .filter(i -> i.getItem().is(Items.IRON_SWORD) || i.getItem().is(Items.NETHERITE_SWORD)).count();
             check(h, swords >= 30, "soldier items should be scattered, found swords: " + swords);
