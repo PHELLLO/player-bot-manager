@@ -1454,7 +1454,8 @@ public class BotServerTests {
         var mine = BotManager.ownedBy(h.getLevel().getServer(), p.getUUID());
         BotRecord copy = mine.stream().filter(r -> r != b.record()).findFirst().orElse(null);
         check(h, copy != null && copy.entity != null, "duplicate exists");
-        check(h, count(copy.entity, Items.DIAMOND) == 0 && !copy.entity.getMainHandItem().is(Items.NETHERITE_SWORD), "survival duplicates must not copy items");
+        check(h, count(copy.entity, Items.DIAMOND) == 0, "survival duplicate copied the diamonds (creative=" + p.isCreative() + ", mode=" + p.gameMode() + ")");
+        check(h, !copy.entity.getMainHandItem().is(Items.NETHERITE_SWORD), "survival duplicate copied the sword");
         check(h, count(b, Items.DIAMOND) == 30, "the original keeps its items");
         h.succeed();
     }
