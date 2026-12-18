@@ -24,6 +24,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.equipment.trim.ArmorTrim;
+import net.minecraft.world.item.equipment.trim.TrimMaterial;
+import net.minecraft.world.item.equipment.trim.TrimMaterials;
+import net.minecraft.world.item.equipment.trim.TrimPatterns;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -80,23 +84,28 @@ public final class NullMode {
         names.add(PRESIDENT);
         names.addAll(KNOWN);
         while (names.size() < SIZE) {
-            String n = corruptedName();
+            int i = names.size();
+            // Every 10th soldier is a General with a longer name like _9eKbKoC7tiq_.
+            String n = i % 10 == 0 ? generalName() : corruptedName();
             if (!names.contains(n)) names.add(n);
         }
         int made = 0;
-        for (String name : names) {
-            boolean president = name.equals(PRESIDENT);
-            BotRecord r = BotManager.spawn(player, null, true, s -> {
-                s.tag.putString("name", BotManager.uniqueName(data, name));
-                s.tag.putString("skin", SKIN);
-                s.tag.putInt("color", 0x222222);
-                s.tag.putString("team", teamId);
-                s.tag.putBoolean("null", true);
-                s.tag.putBoolean("president", president);
-                s.tag.putString("behavior", "FOLLOW");
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i);
+            String role = name.equals(PRESIDENT) ? "PRESIDENT" : name.equals(KNOWN.get(0)) ? "COMMANDER"
+                    : KNOWN.contains(name) ? "QUARTZ" : i % 10 == 0 ? "GENERAL" : "SOLDIER";
+            BotRecord r = BotManager.spawn(player, null, true, st -> {
+                st.tag.putString("name", BotManager.uniqueName(data, name));
+                st.tag.putString("skin", SKIN);
+                st.tag.putInt("color", 0x222222);
+                st.tag.putString("team", teamId);
+                st.tag.putBoolean("null", true);
+                st.tag.putBoolean("president", role.equals("PRESIDENT"));
+                st.tag.putString("nullRole", role);
+                st.tag.putString("behavior", "FOLLOW");
             });
             if (r == null || r.entity == null) continue;
-            equip(r.entity, president);
+            equip(r.entity, role);
             made++;
         }
         data.setDirty();
@@ -105,11 +114,26 @@ public final class NullMode {
         return "NULL rises: " + made + " soldiers under President " + PRESIDENT + ". You lead team NULL and hold the Totem.";
     }
 
-    private static void equip(BotEntity bot, boolean president) {
-        var reg = bot.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
-        enchant(reg, sword, Enchantments.SHARPNESS, 5, Enchantments.FIRE_ASPECT, 2, Enchantments.LOOTING, 3, Enchantments.SWEEPING_EDGE, 3, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
-        bot.setItemSlot(EquipmentSlot.MAINHAND, sword);
+    public static String generalName() {
+        String mixed = CHARS + "abcdefghijklmnopqrstuvwxyz";
+        StringBuilder b = new StringBuilder("_");
+        for (int i = 0; i < 11; i++) b.append(mixed.charAt(RANDOM.nextInt(mixed.length())));
+        return b.append('_').toString();
+    }
+
+    /** Roles: PRESIDENT (gold trim), COMMANDER and QUARTZ (quartz trim), GENERAL (redstone trim), SOLDIER (flow-pattern trim, no color change). */
+    private static void equip(BotEntity bot, String role) {
+        var ra = bot.level().registryAccess();
+        var reg = ra.lookupOrThrow(Registries.ENCHANTMENT);
+        ItemStack weapon;
+        if (role.equals("COMMANDER")) {
+            weapon = new ItemStack(Items.MACE);
+            enchant(reg, weapon, Enchantments.DENSITY, 5, Enchantments.WIND_BURST, 3, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+        } else {
+            weapon = new ItemStack(Items.NETHERITE_SWORD);
+            enchant(reg, weapon, Enchantments.SHARPNESS, 5, Enchantments.FIRE_ASPECT, 2, Enchantments.LOOTING, 3, Enchantments.SWEEPING_EDGE, 3, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+        }
+        bot.setItemSlot(EquipmentSlot.MAINHAND, weapon);
         ItemStack head = new ItemStack(Items.NETHERITE_HELMET);
         enchant(reg, head, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.RESPIRATION, 3, Enchantments.AQUA_AFFINITY, 1, Enchantments.THORNS, 3);
         ItemStack chest = new ItemStack(Items.NETHERITE_CHESTPLATE);
@@ -118,6 +142,13 @@ public final class NullMode {
         enchant(reg, legs, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.SWIFT_SNEAK, 3, Enchantments.THORNS, 3);
         ItemStack feet = new ItemStack(Items.NETHERITE_BOOTS);
         enchant(reg, feet, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.FEATHER_FALLING, 4, Enchantments.DEPTH_STRIDER, 3, Enchantments.SOUL_SPEED, 3, Enchantments.THORNS, 3);
+        var material = switch (role) {
+            case "PRESIDENT" -> TrimMaterials.GOLD;
+            case "COMMANDER", "QUARTZ" -> TrimMaterials.QUARTZ;
+            case "GENERAL" -> TrimMaterials.REDSTONE;
+            default -> TrimMaterials.NETHERITE;
+        };
+        for (ItemStack armor : List.of(head, chest, legs, feet)) trim(ra, armor, material);
         bot.setItemSlot(EquipmentSlot.OFFHAND, nullShield(bot, reg));
         bot.inventory.setItem(0, new ItemStack(Items.ENDER_PEARL, 16));
         bot.inventory.setItem(1, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 16));
@@ -125,6 +156,27 @@ public final class NullMode {
         bot.setItemSlot(EquipmentSlot.CHEST, chest);
         bot.setItemSlot(EquipmentSlot.LEGS, legs);
         bot.setItemSlot(EquipmentSlot.FEET, feet);
+    }
+
+    private static void trim(net.minecraft.core.RegistryAccess ra, ItemStack armor, net.minecraft.resources.ResourceKey<TrimMaterial> material) {
+        var m = ra.lookupOrThrow(Registries.TRIM_MATERIAL).getOrThrow(material);
+        var pattern = ra.lookupOrThrow(Registries.TRIM_PATTERN).getOrThrow(TrimPatterns.FLOW);
+        armor.set(DataComponents.TRIM, new ArmorTrim(m, pattern));
+    }
+
+    /** Lead: soldiers follow in a V and fight everything. Hold: they come to you, ring around you and only defend. */
+    public static String order(ServerPlayer player, boolean lead) {
+        MinecraftServer server = player.level().getServer();
+        List<BotRecord> all = soldiers(server, player.getUUID());
+        if (all.isEmpty()) return "Spawn the NULL army first";
+        BotManager.data(server).prefs(player.getUUID()).setFormation(lead ? "V" : "CIRCLE");
+        for (BotRecord r : all) {
+            r.settings.tag.putString("combat", lead ? "AGGRESSIVE" : "DEFENSIVE");
+            if (!lead && r.entity != null && r.entity.distanceTo(player) > 20) BotManager.bringToOwner(r, player);
+            BotManager.setBehavior(r, "FOLLOW");
+        }
+        BotManager.data(server).setDirty();
+        return lead ? "NULL leads: " + all.size() + " soldiers follow in a V and attack" : "NULL holds: " + all.size() + " soldiers ring around you and defend";
     }
 
     /** The Null banner pattern (as listed on SkinMC's "Null (Unstable SMP)" banner) on a shield. */

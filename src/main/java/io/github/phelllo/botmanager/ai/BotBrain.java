@@ -122,6 +122,7 @@ public final class BotBrain {
         r.aliveTicks++;
         if (pearlCooldown > 0) pearlCooldown--;
         if (bot.getHealth() < bot.getMaxHealth() * 0.5f) holdTotem();
+        if (target == null && !eating && bot.isUsingItem() && bot.getUseItem().is(Items.SHIELD)) bot.stopUsingItem();
         if (bot.tickCount % 600 == 0 && hunger > 0) hunger--;
         if (bot.tickCount % 80 == 0 && hunger >= 14 && bot.getHealth() < bot.getMaxHealth()) bot.heal(1);
         if (r.settings.bool("particles") && bot.tickCount % 8 == 0)
@@ -267,6 +268,20 @@ public final class BotBrain {
         }
     }
 
+    /** Raises the off-hand shield against close enemies and archers, lowering it now and then so the bot can swing. */
+    private void guardWithShield(LivingEntity t) {
+        if (!bot.getOffhandItem().is(Items.SHIELD) || bot.viewers > 0) return;
+        ItemStack main = bot.getMainHandItem();
+        if (main.is(Items.BOW) || main.is(Items.CROSSBOW) || main.is(Items.TRIDENT)) return;
+        double d = bot.distanceTo(t);
+        boolean archer = d < 40 && (t.getMainHandItem().is(Items.BOW) || t.getMainHandItem().is(Items.CROSSBOW)) && t.isUsingItem();
+        boolean threat = d < 5 || archer;
+        boolean raised = bot.isUsingItem() && bot.getUseItem().is(Items.SHIELD);
+        boolean want = threat && (archer || bot.tickCount % 30 < 22);
+        if (want && !raised && !bot.isUsingItem()) bot.startUsingItem(InteractionHand.OFF_HAND);
+        else if (!want && raised) bot.stopUsingItem();
+    }
+
     private boolean throwPearl(ServerLevel level) {
         if (pearlCooldown > 0 || bot.viewers > 0 || bot.isPassenger() || Math.abs(target.getY() - bot.getY()) > 3 || !bot.getSensing().hasLineOfSight(target)) return false;
         for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
@@ -377,12 +392,13 @@ public final class BotBrain {
         }
         status = "Fighting " + target.getName().getString();
         if (!eating) combat.tick(level, target);
+        if (!eating) guardWithShield(target);
         boolean ranged = combat.usingRanged(target);
         double d = bot.distanceTo(target);
         boolean flying = !target.onGround() && target.getY() - bot.getY() > 2.5;
         if (behavior.equals("STAY") || (ranged && d < (flying ? 40 : 14) && bot.getSensing().hasLineOfSight(target))) {
             halt();
-        } else if (!ranged && d > 8 && d < 40 && throwPearl(level)) {
+        } else if (!ranged && d > (r.settings.bool("null") ? 6 : 8) && d < 40 && throwPearl(level)) {
             halt();
         } else if (!ranged && builder.tick(level, target, 2.2)) {
             status = "Building to " + target.getName().getString();
@@ -472,14 +488,15 @@ public final class BotBrain {
         }
         boolean hurt = bot.getHealth() < bot.getMaxHealth() * 0.6f;
         boolean hungry = hunger <= 6;
-        if ((!hurt && !hungry) || (target != null && bot.distanceTo(target) < 4)) {
+        boolean desperate = bot.record().settings.bool("null") && bot.getHealth() < bot.getMaxHealth() * 0.45f;
+        if ((!hurt && !hungry) || (target != null && bot.distanceTo(target) < 4 && !desperate)) {
             cancelEating();
             return;
         }
         boolean smart = bot.record().settings.bool("smartFood");
         boolean critical = bot.getHealth() < bot.getMaxHealth() * 0.35f;
         // A full bot that is only lightly hurt heals naturally, so smart bots save their food.
-        if (smart && hunger >= 18 && !critical) {
+        if (smart && hunger >= 18 && !critical && !desperate) {
             cancelEating();
             return;
         }
@@ -492,6 +509,10 @@ public final class BotBrain {
         for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
             ItemStack s = bot.inventory.getItem(i);
             if (!BotGear.isFood(s) || !s.has(DataComponents.CONSUMABLE)) continue;
+            if (desperate && s.is(Items.ENCHANTED_GOLDEN_APPLE)) {
+                best = i;
+                break;
+            }
             boolean precious = s.is(Items.GOLDEN_APPLE) || s.is(Items.ENCHANTED_GOLDEN_APPLE);
             if (smart && precious && !critical) continue;
             int n = s.get(DataComponents.FOOD).nutrition();

@@ -635,12 +635,16 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         int half = (cw - 8 - 4) / 2;
         button(g, "nullSpawn", "Spawn NULL army (35)", cx, y, half, 22, 0xFF3A1A5C, () -> ClientState.send("nullSpawn", null, null, null));
         button(g, "nullTotem", "Get another Totem", cx + half + 4, y, half, 22, Ui.FIELD_HOVER, () -> ClientState.send("nullTotem", null, null, null));
-        y += 28;
+        y += 26;
+        button(g, "nullLead", "Lead (follow + attack)", cx, y, half, 20, 0xFF7F1D1D, () -> ClientState.send("nullLead", null, null, null));
+        button(g, "nullHold", "Hold (ring + defend)", cx + half + 4, y, half, 20, 0xFF1E3A5F, () -> ClientState.send("nullHold", null, null, null));
+        y += 26;
         g.text(font, alive == 0 ? "No NULL soldiers out right now" : "NULL soldiers alive: " + alive + " / 35", cx + 2, y + 2, alive == 0 ? Ui.DIM : Ui.TEXT, false);
         y += 16;
         y = heading(g, "How it works", y);
         y = note(g, "Spawning makes 35 black-skinned soldiers with corrupted names, creates the team NULL with you as its leader, and gives you the enchanted Totem of NULL (vanishing curse). Hold the totem in a hand.", y);
-        y = note(g, "When the Totem of NULL pops, every NULL soldier dies for good (no respawn) and all their gear scatters on the ground. Soldiers that are killed one by one also stay dead.", y);
+        y = note(g, "When the Totem of NULL pops, every NULL soldier dies for good (no respawn) and all their gear scatters on the ground. Soldiers that are killed one by one also stay dead. Lead sends them after enemies in a V behind you, Hold rings them around you and they only defend.", y);
+        y = note(g, "Ranks: President Spoke (gold trim), the commander _________ with a mace and quartz-rank members ____X____, ____Y____, ____Z____ (quartz trim), Generals with long names like _9eKbKoC7tiq_ (redstone trim, every 10th soldier), then the soldiers.", y);
         y = heading(g, "About NULL (Unstable SMP)", y);
         y = note(g, "NULL is a faction on the Unstable SMP, also called the NULL Hunters. Its leader was JamatoP and is now SpokeIsHere (Spoke), who carries the Totem of NULL.", y);
         y = note(g, "Its members are written with blanked-out or corrupted names. The wiki lists a commander and three quartz-rank members as _________, ____X____, ____Y____ and ____Z____. NULL attacked the End Temple in Cindercrest territory.", y);

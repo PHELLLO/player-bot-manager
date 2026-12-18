@@ -49,6 +49,8 @@ public final class BotActions {
                 return r == null ? "Bot limit reached (" + BotConfig.get().maxBots + "). Raise it in Settings." : "Spawned " + r.settings.name();
             }
             case "nullSpawn" -> { return io.github.phelllo.botmanager.world.NullMode.spawn(player); }
+            case "nullLead" -> { return io.github.phelllo.botmanager.world.NullMode.order(player, true); }
+            case "nullHold" -> { return io.github.phelllo.botmanager.world.NullMode.order(player, false); }
             case "nullTotem" -> {
                 if (io.github.phelllo.botmanager.world.NullMode.soldiers(server, player.getUUID()).isEmpty()) return "Spawn the NULL army first";
                 if (io.github.phelllo.botmanager.world.NullMode.holdsTotem(player)) return "You already hold a Totem of NULL";

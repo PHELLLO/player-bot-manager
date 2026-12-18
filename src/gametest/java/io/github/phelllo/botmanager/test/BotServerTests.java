@@ -1247,7 +1247,7 @@ public class BotServerTests {
         check(h, corrupted >= 25, "most names should look like 21AXN2KD, got " + corrupted);
         check(h, soldiers.stream().anyMatch(r -> r.settings.name().equals("SpokeIsHere")), "president Spoke missing");
         check(h, soldiers.stream().allMatch(r -> r.entity.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE)
-                && r.entity.getItemBySlot(EquipmentSlot.FEET).is(Items.NETHERITE_BOOTS) && r.entity.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.NETHERITE_SWORD)
+                && r.entity.getItemBySlot(EquipmentSlot.FEET).is(Items.NETHERITE_BOOTS) && (r.entity.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.NETHERITE_SWORD) || r.entity.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.MACE))
                 && r.entity.getItemBySlot(EquipmentSlot.CHEST).isEnchanted()), "every soldier wears enchanted netherite");
         check(h, soldiers.stream().allMatch(r -> r.entity.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD) && count(r.entity, Items.ENDER_PEARL) == 16
                 && count(r.entity, Items.ENCHANTED_GOLDEN_APPLE) == 16), "every soldier has the Null shield, 16 ender pearls and 16 enchanted golden apples");
@@ -1303,5 +1303,79 @@ public class BotServerTests {
             check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).size() == 34, "a killed NULL soldier must not respawn");
             h.succeed();
         });
+    }
+
+    @GameTest(maxTicks = 400)
+    public void nullRanksAndTrims(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        act(p, null, "nullSpawn", "");
+        var soldiers = io.github.phelllo.botmanager.world.NullMode.soldiers(h.getLevel().getServer(), p.getUUID());
+        BotRecord commander = soldiers.stream().filter(r -> r.settings.str("nullRole").equals("COMMANDER")).findFirst().orElse(null);
+        check(h, commander != null && commander.entity.getMainHandItem().is(Items.MACE), "the commander wields a mace");
+        var generals = soldiers.stream().filter(r -> r.settings.str("nullRole").equals("GENERAL")).toList();
+        check(h, generals.size() == 3 && generals.stream().allMatch(r -> r.settings.name().matches("_[A-Za-z0-9]{11}_")), "every 10th soldier is a general with a long name, got " + generals.size());
+        check(h, soldiers.stream().allMatch(r -> r.entity.getItemBySlot(EquipmentSlot.CHEST).has(DataComponents.TRIM)), "every soldier's armor has a trim");
+        check(h, soldiers.stream().filter(r -> r.settings.str("nullRole").equals("QUARTZ")).count() == 3, "three quartz-rank members");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 400)
+    public void nullLeadAndHold(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        var server = h.getLevel().getServer();
+        act(p, null, "nullSpawn", "");
+        act(p, null, "nullLead", "");
+        var soldiers = io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID());
+        check(h, soldiers.stream().allMatch(r -> r.settings.str("combat").equals("AGGRESSIVE") && r.settings.behavior().equals("FOLLOW")) && BotManager.data(server).prefs(p.getUUID()).formation().equals("V"), "Lead = follow, aggressive, V formation");
+        act(p, null, "nullHold", "");
+        check(h, soldiers.stream().allMatch(r -> r.settings.str("combat").equals("DEFENSIVE")) && BotManager.data(server).prefs(p.getUUID()).formation().equals("CIRCLE"), "Hold = defensive, circle formation");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 400)
+    public void nullSoldierRaisesShieldAndEatsGapple(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        act(p, null, "nullSpawn", "");
+        var server = h.getLevel().getServer();
+        var all = io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID());
+        // Keep one soldier, put it beside a harmless target, remove the rest.
+        BotRecord keep = all.stream().filter(r -> r.settings.str("nullRole").equals("SOLDIER")).findFirst().orElseThrow();
+        for (BotRecord r : all) if (r != keep) { r.entity.discard(); BotManager.data(server).bots.remove(r.id); }
+        BotEntity b = keep.entity;
+        keep.settings.set("combat", "AGGRESSIVE");
+        keep.settings.set("range", "7");
+        Vec3 at = h.absoluteVec(new Vec3(3.5, 2, 3.5));
+        b.snapTo(at.x, at.y, at.z);
+        Mob husk = dummy(h, 3, 4);
+        husk.snapTo(h.absoluteVec(new Vec3(3.5, 2, 5.0)).x, at.y, h.absoluteVec(new Vec3(3.5, 2, 5.0)).z);
+        b.brain.orderAttack(husk);
+        boolean[] blocked = {false};
+        h.runAfterDelay(10, () -> blocked[0] = b.isBlocking() || (b.isUsingItem() && b.getUseItem().is(Items.SHIELD)));
+        h.runAfterDelay(15, () -> { b.setHealth(4f); });
+        h.runAfterDelay(120, () -> {
+            check(h, blocked[0], "a soldier close to an enemy raises its shield");
+            check(h, count(b, Items.ENCHANTED_GOLDEN_APPLE) < 16 || b.getHealth() > 10f, "a badly hurt soldier eats an enchanted golden apple in melee");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 400)
+    public void nullArmiesOfTwoPlayersAreIndependent(GameTestHelper h) {
+        floor(h);
+        ServerPlayer a = owner(h);
+        ServerPlayer b = owner(h);
+        var server = h.getLevel().getServer();
+        act(a, null, "nullSpawn", "");
+        act(b, null, "nullSpawn", "");
+        check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, a.getUUID()).size() == 35 && io.github.phelllo.botmanager.world.NullMode.soldiers(server, b.getUUID()).size() == 35, "each player gets their own 35");
+        // B pops their totem: only B's army falls.
+        io.github.phelllo.botmanager.world.NullMode.collapse(server, b.getUUID(), b);
+        check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, a.getUUID()).size() == 35, "A's army must survive B's totem");
+        check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, b.getUUID()).isEmpty(), "B's army is gone");
+        check(h, BotManager.data(server).teams.values().stream().anyMatch(t -> t.name.equals("NULL") && t.owner.equals(a.getUUID().toString())), "A keeps team NULL");
+        h.succeed();
     }
 }
