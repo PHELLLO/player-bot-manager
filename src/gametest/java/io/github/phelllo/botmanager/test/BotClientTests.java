@@ -347,6 +347,9 @@ public class BotClientTests implements FabricClientGameTest {
             click(ctx, "size:Small");
             ctx.waitTicks(10);
             ctx.takeScreenshot("24-appearance-crimson-slate-small");
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(110));
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("25-appearance-scrolled");
             click(ctx, "aReset");
             check(ctx.computeOnClient(mc -> io.github.phelllo.botmanager.client.gui.Appearance.get().theme.equals("Violet")
                     && io.github.phelllo.botmanager.client.gui.Appearance.get().size.equals("Normal")), "Reset appearance restores the defaults");
