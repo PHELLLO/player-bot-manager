@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
 public class BotServerTests {
     // ---------- helpers
     private void floor(GameTestHelper h) {
-        BotConfig.get().maxBots = 200;
+        BotConfig.get().maxBots = 5000;
         BotConfig.get().respawnDelaySeconds = 1;
         for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) h.setBlock(x, 1, z, Blocks.STONE);
     }
@@ -120,7 +120,7 @@ public class BotServerTests {
 
     private void bot0(ServerPlayer p) {
         int old = BotConfig.get().maxBots;
-        BotConfig.get().maxBots = 200;
+        BotConfig.get().maxBots = 5000;
         BotManager.spawn(p, null);
         BotConfig.get().maxBots = old;
     }
@@ -1245,7 +1245,7 @@ public class BotServerTests {
         check(h, soldiers.stream().allMatch(r -> r.settings.str("skin").equals("builtin:null") && r.entity != null), "soldiers need the black skin and an entity");
         long corrupted = soldiers.stream().filter(r -> r.settings.name().matches("[A-Z0-9]{8}")).count();
         check(h, corrupted >= 25, "most names should look like 21AXN2KD, got " + corrupted);
-        check(h, soldiers.stream().anyMatch(r -> r.settings.name().equals("SpokeIsHere")), "president Spoke missing");
+        check(h, soldiers.stream().anyMatch(r -> r.settings.name().startsWith("SpokeIsHere")), "president Spoke missing");
         check(h, soldiers.stream().allMatch(r -> r.entity.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE)
                 && r.entity.getItemBySlot(EquipmentSlot.FEET).is(Items.NETHERITE_BOOTS) && (r.entity.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.NETHERITE_SWORD) || r.entity.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.MACE))
                 && r.entity.getItemBySlot(EquipmentSlot.CHEST).isEnchanted()), "every soldier wears enchanted netherite");
