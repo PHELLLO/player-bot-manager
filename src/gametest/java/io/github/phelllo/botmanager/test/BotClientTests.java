@@ -288,6 +288,14 @@ public class BotClientTests implements FabricClientGameTest {
             check(world.getServer().computeOnServer(sv -> count(sv)) == 0, "second click on Delete all deletes the bots");
 
             // ---- 1.3: NULL mode, by clicking, with a real totem pop
+            world.getServer().runOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                var ground = p.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.blockPosition());
+                p.teleportTo(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5);
+                p.resetFallDistance();
+                p.setHealth(p.getMaxHealth());
+            });
+            ctx.waitTicks(20);
             ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.NULL));
             ctx.waitTicks(20);
             ctx.takeScreenshot("17-null-tab");
