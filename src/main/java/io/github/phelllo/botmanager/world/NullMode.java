@@ -106,11 +106,28 @@ public final class NullMode {
     }
 
     private static void equip(BotEntity bot, boolean president) {
-        bot.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(president ? Items.NETHERITE_SWORD : Items.IRON_SWORD));
-        bot.setItemSlot(EquipmentSlot.HEAD, new ItemStack(president ? Items.NETHERITE_HELMET : Items.IRON_HELMET));
-        bot.setItemSlot(EquipmentSlot.CHEST, new ItemStack(president ? Items.NETHERITE_CHESTPLATE : Items.IRON_CHESTPLATE));
-        bot.setItemSlot(EquipmentSlot.LEGS, new ItemStack(president ? Items.NETHERITE_LEGGINGS : Items.IRON_LEGGINGS));
-        bot.setItemSlot(EquipmentSlot.FEET, new ItemStack(president ? Items.NETHERITE_BOOTS : Items.IRON_BOOTS));
+        var reg = bot.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+        enchant(reg, sword, Enchantments.SHARPNESS, 5, Enchantments.FIRE_ASPECT, 2, Enchantments.LOOTING, 3, Enchantments.SWEEPING_EDGE, 3, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+        bot.setItemSlot(EquipmentSlot.MAINHAND, sword);
+        ItemStack head = new ItemStack(Items.NETHERITE_HELMET);
+        enchant(reg, head, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.RESPIRATION, 3, Enchantments.AQUA_AFFINITY, 1, Enchantments.THORNS, 3);
+        ItemStack chest = new ItemStack(Items.NETHERITE_CHESTPLATE);
+        enchant(reg, chest, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.THORNS, 3);
+        ItemStack legs = new ItemStack(Items.NETHERITE_LEGGINGS);
+        enchant(reg, legs, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.SWIFT_SNEAK, 3, Enchantments.THORNS, 3);
+        ItemStack feet = new ItemStack(Items.NETHERITE_BOOTS);
+        enchant(reg, feet, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.FEATHER_FALLING, 4, Enchantments.DEPTH_STRIDER, 3, Enchantments.SOUL_SPEED, 3, Enchantments.THORNS, 3);
+        bot.setItemSlot(EquipmentSlot.HEAD, head);
+        bot.setItemSlot(EquipmentSlot.CHEST, chest);
+        bot.setItemSlot(EquipmentSlot.LEGS, legs);
+        bot.setItemSlot(EquipmentSlot.FEET, feet);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void enchant(net.minecraft.core.HolderLookup.RegistryLookup<net.minecraft.world.item.enchantment.Enchantment> reg, ItemStack stack, Object... pairs) {
+        for (int i = 0; i < pairs.length; i += 2)
+            stack.enchant(reg.getOrThrow((net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment>) pairs[i]), (Integer) pairs[i + 1]);
     }
 
     public static ItemStack totem(ServerPlayer owner) {

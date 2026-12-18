@@ -1246,6 +1246,9 @@ public class BotServerTests {
         long corrupted = soldiers.stream().filter(r -> r.settings.name().matches("[A-Z0-9]{8}")).count();
         check(h, corrupted >= 25, "most names should look like 21AXN2KD, got " + corrupted);
         check(h, soldiers.stream().anyMatch(r -> r.settings.name().equals("SpokeIsHere")), "president Spoke missing");
+        check(h, soldiers.stream().allMatch(r -> r.entity.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE)
+                && r.entity.getItemBySlot(EquipmentSlot.FEET).is(Items.NETHERITE_BOOTS) && r.entity.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.NETHERITE_SWORD)
+                && r.entity.getItemBySlot(EquipmentSlot.CHEST).isEnchanted()), "every soldier wears enchanted netherite");
         BotTeam team = BotManager.data(server).teams.values().stream().filter(t -> t.name.equals("NULL") && t.owner.equals(p.getUUID().toString())).findFirst().orElse(null);
         check(h, team != null, "team NULL missing");
         check(h, soldiers.stream().allMatch(r -> r.settings.str("team").equals(team.id)), "all soldiers must be in team NULL");

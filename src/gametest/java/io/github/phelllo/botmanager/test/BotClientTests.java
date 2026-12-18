@@ -315,7 +315,7 @@ public class BotClientTests implements FabricClientGameTest {
             check(world.getServer().computeOnServer(sv -> io.github.phelllo.botmanager.world.NullMode.soldiers(sv, sv.getPlayerList().getPlayers().get(0).getUUID()).size()) == 0, "real totem pop kills every NULL soldier");
             check(world.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).isAlive()), "the totem saved the leader");
             long items = world.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                    sv.getPlayerList().getPlayers().get(0).getBoundingBox().inflate(60)).stream().filter(i -> i.getItem().is(net.minecraft.world.item.Items.IRON_SWORD)).count());
+                    sv.getPlayerList().getPlayers().get(0).getBoundingBox().inflate(60)).stream().filter(i -> i.getItem().is(net.minecraft.world.item.Items.NETHERITE_SWORD)).count());
             check(items >= 30, "soldier items are scattered on the ground: " + items);
         }
     }

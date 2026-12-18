@@ -11,7 +11,7 @@ A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, giv
    - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
    - Mac: `~/Library/Application Support/minecraft/mods`
    - Linux: `~/.minecraft/mods`
-5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.3.0.jar`.
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.3.1.jar`.
 6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
 
 ## Command wheel
@@ -84,7 +84,7 @@ Bot limit, defaults for new bots, respawn delay, autosave, how often the AI thin
 
 ## NULL mode (new in 1.3.0)
 Open the **NULL** tab and press **Spawn NULL army (35)**. You get 35 black-skinned soldiers with corrupted names (like `21AXN2KD`), led by President `SpokeIsHere`, in a team called NULL where you are the leader, plus an enchanted **Totem of NULL** (vanishing curse). Hold it in a hand. When it pops (you take a deadly hit), every NULL soldier dies for good and all their gear scatters. Soldiers killed one by one also stay dead. "Get another Totem" gives a new one while the army lives.
-From the Unstable SMP wiki: the NULL faction, its leaders (JamatoP, now SpokeIsHere), the blanked names `_________`, `____X____`, `____Y____`, `____Z____`, and the Totem of NULL. Made up here: 35 soldiers, random names, black skin with red eyes, the iron/netherite gear (free items). The wiki did not confirm real soldier names.
+From the Unstable SMP wiki: the NULL faction, its leaders (JamatoP, now SpokeIsHere), the blanked names `_________`, `____X____`, `____Y____`, `____Z____`, and the Totem of NULL. Made up here: 35 soldiers, random names, pitch-black skin (no eyes), fully enchanted netherite gear (free items). The wiki did not confirm real soldier names.
 
 ## Configuration files
 
