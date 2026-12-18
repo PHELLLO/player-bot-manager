@@ -645,7 +645,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y = note(g, "NULL is a faction on the Unstable SMP, also called the NULL Hunters. Its leader was JamatoP and is now SpokeIsHere (Spoke), who carries the Totem of NULL.", y);
         y = note(g, "Its members are written with blanked-out or corrupted names. The wiki lists a commander and three quartz-rank members as _________, ____X____, ____Y____ and ____Z____. NULL attacked the End Temple in Cindercrest territory.", y);
         y = heading(g, "What is real and what is made up", y);
-        y = note(g, "From the wiki: the faction, its leaders, the blanked names and the Totem of NULL. Made up for this mod: exactly 35 soldiers, the random names like 21AXN2KD, the pitch-black skin, and the fully enchanted netherite gear.", y);
+        y = note(g, "From the wiki: the faction, its leaders, the blanked names and the Totem of NULL. Made up for this mod: exactly 35 soldiers, the random names like 21AXN2KD, the pitch-black skin, the fully enchanted netherite gear, and what they carry (16 ender pearls, 16 enchanted golden apples, a shield with the Null banner pattern from SkinMC).", y);
         return y;
     }
 

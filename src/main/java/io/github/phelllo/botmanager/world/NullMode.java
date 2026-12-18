@@ -118,10 +118,37 @@ public final class NullMode {
         enchant(reg, legs, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.SWIFT_SNEAK, 3, Enchantments.THORNS, 3);
         ItemStack feet = new ItemStack(Items.NETHERITE_BOOTS);
         enchant(reg, feet, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1, Enchantments.FEATHER_FALLING, 4, Enchantments.DEPTH_STRIDER, 3, Enchantments.SOUL_SPEED, 3, Enchantments.THORNS, 3);
+        bot.setItemSlot(EquipmentSlot.OFFHAND, nullShield(bot, reg));
+        bot.inventory.setItem(0, new ItemStack(Items.ENDER_PEARL, 16));
+        bot.inventory.setItem(1, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 16));
         bot.setItemSlot(EquipmentSlot.HEAD, head);
         bot.setItemSlot(EquipmentSlot.CHEST, chest);
         bot.setItemSlot(EquipmentSlot.LEGS, legs);
         bot.setItemSlot(EquipmentSlot.FEET, feet);
+    }
+
+    /** The Null banner pattern (as listed on SkinMC's "Null (Unstable SMP)" banner) on a shield. */
+    static ItemStack nullShield(BotEntity bot, net.minecraft.core.HolderLookup.RegistryLookup<net.minecraft.world.item.enchantment.Enchantment> ench) {
+        ItemStack shield = new ItemStack(Items.SHIELD);
+        var patterns = bot.level().registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
+        shield.set(DataComponents.BASE_COLOR, net.minecraft.world.item.DyeColor.WHITE);
+        shield.set(DataComponents.BANNER_PATTERNS, new net.minecraft.world.level.block.entity.BannerPatternLayers(List.of(
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_CENTER, net.minecraft.world.item.DyeColor.BLACK),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.BRICKS, net.minecraft.world.item.DyeColor.GRAY),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.GRADIENT_UP, net.minecraft.world.item.DyeColor.BLACK),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.GRADIENT, net.minecraft.world.item.DyeColor.BLACK),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_DOWNRIGHT, net.minecraft.world.item.DyeColor.BLACK),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.RHOMBUS, net.minecraft.world.item.DyeColor.BLACK),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.CIRCLE, net.minecraft.world.item.DyeColor.WHITE),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.CURLY_BORDER, net.minecraft.world.item.DyeColor.BLACK))));
+        enchant(ench, shield, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+        return shield;
+    }
+
+    private static net.minecraft.world.level.block.entity.BannerPatternLayers.Layer layer(
+            net.minecraft.core.HolderLookup.RegistryLookup<net.minecraft.world.level.block.entity.BannerPattern> reg,
+            net.minecraft.resources.ResourceKey<net.minecraft.world.level.block.entity.BannerPattern> key, net.minecraft.world.item.DyeColor color) {
+        return new net.minecraft.world.level.block.entity.BannerPatternLayers.Layer(reg.getOrThrow(key), color);
     }
 
     @SuppressWarnings("unchecked")
