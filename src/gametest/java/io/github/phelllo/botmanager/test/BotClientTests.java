@@ -308,7 +308,6 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.waitTicks(5);
             world.getServer().runOnServer(sv -> {
                 ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
-                p.invulnerableTime = 0;
                 p.hurtServer(p.level(), p.level().damageSources().generic(), 1000f);
             });
             ctx.waitTicks(10);
