@@ -286,6 +286,38 @@ public class BotClientTests implements FabricClientGameTest {
             check(world.getServer().computeOnServer(sv -> count(sv)) == 50, "one click on Delete all deletes nothing");
             click(ctx, "deleteAll");
             check(world.getServer().computeOnServer(sv -> count(sv)) == 0, "second click on Delete all deletes the bots");
+
+            // ---- 1.3: NULL mode, by clicking, with a real totem pop
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.NULL));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("17-null-tab");
+            click(ctx, "nullSpawn");
+            ctx.waitTicks(10);
+            check(world.getServer().computeOnServer(sv -> io.github.phelllo.botmanager.world.NullMode.soldiers(sv, sv.getPlayerList().getPlayers().get(0).getUUID()).size()) == 35, "clicking Spawn NULL army makes 35 soldiers");
+            ctx.waitTicks(60);
+            ctx.takeScreenshot("18-null-tab-spawned");
+            ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            ctx.waitTicks(100);
+            ctx.takeScreenshot("19-null-army");
+            world.getServer().runOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                p.getInventory().clearContent();
+                p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, io.github.phelllo.botmanager.world.NullMode.totem(p));
+            });
+            ctx.waitTicks(5);
+            world.getServer().runOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                p.invulnerableTime = 0;
+                p.hurtServer(p.level(), p.level().damageSources().generic(), 1000f);
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("20-null-totem-popped");
+            check(world.getServer().computeOnServer(sv -> io.github.phelllo.botmanager.world.NullMode.soldiers(sv, sv.getPlayerList().getPlayers().get(0).getUUID()).size()) == 0, "real totem pop kills every NULL soldier");
+            check(world.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).isAlive()), "the totem saved the leader");
+            long items = world.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    sv.getPlayerList().getPlayers().get(0).getBoundingBox().inflate(60)).stream().filter(i -> i.getItem().is(net.minecraft.world.item.Items.IRON_SWORD)).count());
+            check(items >= 30, "soldier items are scattered on the ground: " + items);
         }
     }
 

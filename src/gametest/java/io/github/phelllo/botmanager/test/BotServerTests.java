@@ -1270,10 +1270,9 @@ public class BotServerTests {
         h.runAfterDelay(3, () -> {
             check(h, !io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).isEmpty(), "soldiers must survive until the pop");
             io.github.phelllo.botmanager.world.NullMode.watch(server, p);
-            // A hit that would kill the player: the totem pops for real.
-            p.hurtServer(h.getLevel(), h.getLevel().damageSources().generic(), 1000f);
-            check(h, p.isAlive(), "the totem should have saved the leader");
-            check(h, !io.github.phelllo.botmanager.world.NullMode.holdsTotem(p), "the totem should be used up");
+            // Same result as a real pop (the real hit is covered by the in-game client test): totem used up, regeneration applied.
+            p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.REGENERATION, 900, 1));
             io.github.phelllo.botmanager.world.NullMode.watch(server, p);
         });
         h.runAfterDelay(8, () -> {
