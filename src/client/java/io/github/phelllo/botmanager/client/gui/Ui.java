@@ -10,13 +10,13 @@ import org.joml.Vector3f;
 
 /** Colors and drawing helpers shared by the mod's screens. */
 public final class Ui {
-    public static final int BG = 0xF01B1C22;
-    public static final int PANEL = 0xF00B0B0E;
-    public static final int CARD = 0xFF17181E;
-    public static final int FIELD = 0xFF24262F;
-    public static final int FIELD_HOVER = 0xFF303341;
-    public static final int PURPLE = 0xFF8B5CF6;
-    public static final int BLUE = 0xFF3B82F6;
+    public static int BG = 0xF01B1C22;
+    public static int PANEL = 0xF00B0B0E;
+    public static int CARD = 0xFF17181E;
+    public static int FIELD = 0xFF24262F;
+    public static int FIELD_HOVER = 0xFF303341;
+    public static int PURPLE = 0xFF8B5CF6;
+    public static int BLUE = 0xFF3B82F6;
     public static final int GREEN = 0xFF22C55E;
     public static final int RED = 0xFFDC2626;
     public static final int RED_HOVER = 0xFFEF4444;
@@ -24,7 +24,7 @@ public final class Ui {
     public static final int DIM = 0xFF9CA3AF;
 
     public static void rounded(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
-        r = Math.min(r, Math.min(w, h) / 2);
+        r = Math.min(Math.round(r * Appearance.get().round), Math.min(w, h) / 2);
         g.fill(x, y + r, x + w, y + h - r, color);
         for (int i = 0; i < r; i++) {
             double dy = r - i - 0.5;

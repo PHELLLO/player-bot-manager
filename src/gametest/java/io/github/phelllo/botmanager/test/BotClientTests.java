@@ -326,6 +326,30 @@ public class BotClientTests implements FabricClientGameTest {
             long items = world.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                     sv.getPlayerList().getPlayers().get(0).getBoundingBox().inflate(60)).stream().filter(i -> i.getItem().is(net.minecraft.world.item.Items.NETHERITE_SWORD)).count());
             check(items >= 25, "soldier items are scattered on the ground: " + items);
+
+            // ---- 1.6: appearance settings, by clicking
+            ctx.getInput().pressKey(InputConstants.KEY_RSHIFT);
+            ctx.waitForScreen(BotManagerScreen.class);
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.SETTINGS));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("21-appearance-default");
+            click(ctx, "theme:Ocean");
+            check(ctx.computeOnClient(mc -> io.github.phelllo.botmanager.client.gui.Appearance.get().theme.equals("Ocean")), "clicking Ocean switches the theme");
+            click(ctx, "style:Midnight");
+            check(ctx.computeOnClient(mc -> io.github.phelllo.botmanager.client.gui.Appearance.get().style.equals("Midnight")), "clicking Midnight switches the style");
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("22-appearance-ocean-midnight");
+            click(ctx, "size:Large");
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("23-appearance-large");
+            click(ctx, "theme:Crimson");
+            click(ctx, "style:Slate");
+            click(ctx, "size:Small");
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("24-appearance-crimson-slate-small");
+            click(ctx, "aReset");
+            check(ctx.computeOnClient(mc -> io.github.phelllo.botmanager.client.gui.Appearance.get().theme.equals("Violet")
+                    && io.github.phelllo.botmanager.client.gui.Appearance.get().size.equals("Normal")), "Reset appearance restores the defaults");
         }
     }
 

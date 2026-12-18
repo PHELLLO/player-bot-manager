@@ -66,14 +66,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
 
     @Override
     protected void init() {
-        pw = Math.min(width - 12, 520);
-        ph = Math.min(height - 12, 310);
-        px = (width - pw) / 2;
-        py = (height - ph) / 2;
-        cx = px + 98;
-        cy = py + 28;
-        cw = pw - 104;
-        ch = ph - 46;
+        layout();
         search = box(search, "Search bots...", 64);
         name = box(name, "Bot name", 32);
         url = box(url, "https://.../skin.png", 500);
@@ -81,6 +74,18 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         presetName = box(presetName, "Preset name", 48);
         playerName = box(playerName, "Player name", 32);
         ClientState.send("refresh", null, null, null);
+    }
+
+    private void layout() {
+        Appearance look = Appearance.get();
+        pw = Math.min(width - 12, look.panelWidth());
+        ph = Math.min(height - 12, look.panelHeight());
+        px = (width - pw) / 2;
+        py = (height - ph) / 2;
+        cx = px + 98;
+        cy = py + 28;
+        cw = pw - 104;
+        ch = ph - 46;
     }
 
     private EditBox box(EditBox old, String hint, int max) {
@@ -108,9 +113,9 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     public void extractRenderState(GuiGraphicsExtractor g) {
         hits.clear();
         for (EditBox b : List.of(search, name, url, teamName, presetName, playerName)) b.setVisible(false);
-        float open = Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f);
+        float open = Appearance.get().animations ? Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f) : 1f;
         open = 1 - (1 - open) * (1 - open);
-        g.fill(0, 0, width, height, Ui.mix(0x00000000, 0x90000000, open));
+        g.fill(0, 0, width, height, Ui.mix(0x00000000, Appearance.get().dimColor(), open));
         int slide = (int) ((1 - open) * 10);
         Ui.rounded(g, px - 1, py - 1 + slide, pw + 2, ph + 2, 7, Ui.mix(Ui.PURPLE, Ui.BLUE, 0.5f));
         Ui.rounded(g, px, py + slide, pw, ph, 6, Ui.BG);
@@ -172,7 +177,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     private float anim(String id, int x, int y, int w, int h) {
         boolean over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
         float v = hover.getOrDefault(id, 0f);
-        v += ((over ? 1f : 0f) - v) * 0.35f;
+        v = Appearance.get().animations ? v + ((over ? 1f : 0f) - v) * 0.35f : (over ? 1f : 0f);
         hover.put(id, v);
         return v;
     }
@@ -819,7 +824,40 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         ClientState.send("config", null, null, c.toJson());
     }
 
+    private int appearance(GuiGraphicsExtractor g, int y) {
+        Appearance look = Appearance.get();
+        y = heading(g, "Appearance (only changes how this menu looks)", y);
+        int n = Appearance.THEMES.length;
+        int tw = (cw - 8 - (n - 1) * 3) / n;
+        for (int i = 0; i < n; i++) {
+            Appearance.Theme t = Appearance.THEMES[i];
+            int x = cx + i * (tw + 3);
+            if (t.name().equals(look.theme)) Ui.rounded(g, x - 2, y - 2, tw + 4, 24, 5, 0xFFFFFFFF);
+            button(g, "theme:" + t.name(), t.name(), x, y, tw, 20, t.accent(), () -> { look.theme = t.name(); look.changed(); });
+        }
+        y += 28;
+        y = choice(g, "style", Appearance.STYLES, look.style, y, v -> { look.style = v; look.changed(); });
+        y = choice(g, "size", Appearance.SIZES, look.size, y, v -> { look.size = v; look.changed(); layout(); });
+        y = slider(g, "aOpacity", "Panel opacity", look.opacity * 100, 50, 100, "%.0f%%", Ui.PURPLE, y, v -> { look.opacity = (float) (v / 100); look.changed(); });
+        y = slider(g, "aDim", "Darken the game behind the menu", look.dim * 100, 0, 80, "%.0f%%", Ui.BLUE, y, v -> { look.dim = (float) (v / 100); look.changed(); });
+        y = slider(g, "aRound", "Corner roundness", look.round * 100, 0, 200, "%.0f%%", Ui.PURPLE, y, v -> { look.round = (float) (v / 100); look.changed(); });
+        y = toggle(g, "aAnim", "Animations", look.animations, y, v -> { look.animations = v; look.changed(); });
+        button(g, "aReset", "Reset appearance", cx, y, 110, 20, Ui.FIELD_HOVER, look::reset);
+        return y + 28;
+    }
+
+    /** A row of equal buttons where one is selected. */
+    private int choice(GuiGraphicsExtractor g, String id, String[] options, String current, int y, Consumer<String> pick) {
+        int w = (cw - 8 - (options.length - 1) * 3) / options.length;
+        for (int i = 0; i < options.length; i++) {
+            String o = options[i];
+            button(g, id + ":" + o, o, cx + i * (w + 3), y, w, 20, o.equals(current) ? Ui.PURPLE : Ui.FIELD_HOVER, () -> pick.accept(o));
+        }
+        return y + 25;
+    }
+
     private int settings(GuiGraphicsExtractor g, int y) {
+        y = appearance(g, y);
         BotConfig c = ClientState.config;
         y = heading(g, "Limits and defaults", y);
         y = slider(g, "cMax", "Maximum number of bots", c.maxBots, 1, 100, "%.0f", Ui.PURPLE, y, v -> config(k -> k.maxBots = (int) Math.round(v)));
