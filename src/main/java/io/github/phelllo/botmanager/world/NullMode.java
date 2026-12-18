@@ -138,8 +138,8 @@ public final class NullMode {
                 layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.GRADIENT_UP, net.minecraft.world.item.DyeColor.BLACK),
                 layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.GRADIENT, net.minecraft.world.item.DyeColor.BLACK),
                 layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_DOWNRIGHT, net.minecraft.world.item.DyeColor.BLACK),
-                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.RHOMBUS, net.minecraft.world.item.DyeColor.BLACK),
-                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.CIRCLE, net.minecraft.world.item.DyeColor.WHITE),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.RHOMBUS_MIDDLE, net.minecraft.world.item.DyeColor.BLACK),
+                layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.CIRCLE_MIDDLE, net.minecraft.world.item.DyeColor.WHITE),
                 layer(patterns, net.minecraft.world.level.block.entity.BannerPatterns.CURLY_BORDER, net.minecraft.world.item.DyeColor.BLACK))));
         enchant(ench, shield, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
         return shield;
