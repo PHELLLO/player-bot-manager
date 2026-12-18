@@ -220,7 +220,7 @@ public final class BotActions {
                 CompoundTag preset = PresetManager.load(value);
                 if (preset == null) return "Could not read preset " + value;
                 if (bot == null) return name + " isn't in the world right now";
-                boolean withItems = player.isCreative();
+                boolean withItems = PresetManager.mayCopyItems(player);
                 if (withItems) for (var stack : bot.takeEverything()) player.spawnAtLocation(player.level(), stack);
                 CompoundTag saved = preset.getCompoundOrEmpty("settings");
                 for (String key : saved.keySet()) {

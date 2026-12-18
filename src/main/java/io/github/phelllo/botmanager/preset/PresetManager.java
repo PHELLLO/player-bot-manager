@@ -78,6 +78,13 @@ public final class PresetManager {
         }
     }
 
+    /** Test hook: players listed here are treated as being in survival mode. */
+    public static final java.util.Set<java.util.UUID> SURVIVAL_FOR_TESTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static boolean mayCopyItems(net.minecraft.server.level.ServerPlayer p) {
+        return p.isCreative() && !SURVIVAL_FOR_TESTS.contains(p.getUUID());
+    }
+
     /** Items only travel with a preset or duplicate in Creative mode, so survival players can't copy gear for free. */
     public static void stripItems(CompoundTag entity) {
         for (String k : new String[]{"BotItems", "equipment", "ArmorItems", "HandItems"}) entity.remove(k);
