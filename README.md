@@ -89,6 +89,9 @@ Open the **NULL** tab and press **Spawn NULL army (35)**. You get 35 black-skinn
 Ranks: President Spoke (gold trim), the commander `_________` (mace, quartz trim), `____X____`/`____Y____`/`____Z____` (quartz trim), Generals (every 10th soldier, long names like `_9eKbKoC7tiq_`, redstone trim), then soldiers (netherite trim). Soldiers raise their shield against close enemies and archers, eat an enchanted golden apple when badly hurt (even in melee) and throw ender pearls at enemies 6+ blocks away. **Lead** = follow in a V and attack, **Hold** = ring around you and only defend. Tested with two players' armies at once (mock players, not two real clients).
 From the Unstable SMP wiki: the NULL faction, its leaders (JamatoP, now SpokeIsHere), the blanked names `_________`, `____X____`, `____Y____`, `____Z____`, and the Totem of NULL. Made up here: 35 soldiers, random names, pitch-black skin (no eyes), fully enchanted netherite gear, a Null-pattern shield, 16 ender pearls, 16 enchanted golden apples (all free items). The wiki did not confirm real soldier names.
 
+## Appearance (new in 1.6.0)
+Settings tab, top section: six color themes (Violet, Ocean, Emerald, Crimson, Sunset, Mono), three styles (Dark, Midnight, Slate), window size (Small, Normal, Large), panel opacity, how much the game behind is darkened, corner roundness, animations on or off, and Reset. It only changes how the menu looks, applies instantly and is saved in `config/botmanager/appearance.json`. Tested by clicking the buttons in the real game.
+
 ## Configuration files
 
 Everything can be changed from the Settings tab. The files are in your Minecraft folder:
