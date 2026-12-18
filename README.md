@@ -62,7 +62,9 @@ Pick a bot with `<` `>`.
 
 **PvP skill**: Easy (slow swings, no shield), Normal, Pro (circles you, jumps for critical hits). Bots hold a totem of undying when low and use it when a hit would kill them. With ender pearls they throw one at an enemy that is far away. Against flying enemies they switch to a bow if they have one and arrows.
 
-Bots never target their owner or friendly bots. When several enemies attack you, your bots split up between them. **Retreat when health is below 25%** can be switched on or off for each bot.
+Bots never target their owner or friendly bots. When several enemies attack you, your bots split up between them. **Retreat when health is below 25%** is **off by default** and can be switched on for each bot (AI tab; bots from older versions are switched off once).
+
+**Jobs (1.5.0):** in the AI tab pick *Chop wood* (needs an axe), *Mine* (pickaxe; ores first, then stone it can reach) or *Farm* (harvests ripe wheat, carrots, potatoes, beetroot and replants). The bot works within the chosen radius around the spot where you picked the job, keeps what it collects, and needs the behavior Idle (picking a job sets it).
 
 ### Admin
 Type a player's name, then:
@@ -129,7 +131,7 @@ New in 1.2 (tested): bridging a gap to the owner, bridging to an enemy with Foll
 - Not every button and slider was clicked by the automated tests. Many features (teams, presets, combat modes and so on) were tested through the code behind the buttons. Clipboard export/import of presets was not tested end to end.
 - No long play session was run, so there is no memory-leak test over hours. The 50-bot run was on a flat test world; lag on your PC will depend on your hardware.
 - Skins are loaded by each player's own game. File skins only show on a PC that has that PNG.
-- Presets and Duplicate copy the bot's items too, so they create items for free. Treat them as a creative-style feature.
+- Presets and Duplicate only copy items in Creative mode (survival gets settings only). Jobs are simple: no tunnelling or tree-felling beyond what the bot can reach, and no night/danger handling while working.
 - A bot throwing a trident keeps its trident; the thrown one cannot be picked up.
 - Bots do not walk through portals. A following bot teleports to you instead.
 - A bot that was riding an animal is off it after you reload the world.
