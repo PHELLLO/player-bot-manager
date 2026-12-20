@@ -353,6 +353,52 @@ public class BotClientTests implements FabricClientGameTest {
             click(ctx, "aReset");
             check(ctx.computeOnClient(mc -> io.github.phelllo.botmanager.client.gui.Appearance.get().theme.equals("Violet")
                     && io.github.phelllo.botmanager.client.gui.Appearance.get().size.equals("Normal")), "Reset appearance restores the defaults");
+
+            // ---- 1.7: PvP tab, a real NULL raid against the player
+            world.getServer().runOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                var ground = p.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.blockPosition());
+                p.teleportTo(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5);
+                p.resetFallDistance();
+                p.setHealth(p.getMaxHealth());
+                p.getAbilities().invulnerable = false;
+                p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 20000, 4));
+            });
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.PVP));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("26-pvp-null-page");
+            click(ctx, "pvpNull");
+            ctx.waitTicks(10);
+            check(world.getServer().computeOnServer(sv -> io.github.phelllo.botmanager.world.NullMode.enemies(sv, sv.getPlayerList().getPlayers().get(0).getUUID()).size()) == 35, "clicking Spawn NULL to fight me spawns 35 enemies");
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("27-pvp-enemies-counted");
+            ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            double startDist = world.getServer().computeOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                return io.github.phelllo.botmanager.world.NullMode.enemies(sv, p.getUUID()).stream().mapToDouble(r -> r.entity.distanceTo(p)).min().orElse(999);
+            });
+            for (int i = 0; i < 8; i++) {
+                ctx.waitTicks(50);
+                String line = world.getServer().computeOnServer(sv -> {
+                    ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                    var list = io.github.phelllo.botmanager.world.NullMode.enemies(sv, p.getUUID());
+                    double nearest = list.stream().mapToDouble(r -> r.entity.distanceTo(p)).min().orElse(999);
+                    var cmd = list.stream().filter(r -> r.settings.str("nullRole").equals("COMMANDER")).findFirst().orElse(null);
+                    return "PVPCHECK nearest=" + (int) nearest + " alive=" + list.size() + (cmd == null || cmd.entity == null ? "" : " commanderY=" + (int) cmd.entity.getY() + " playerY=" + (int) p.getY()
+                            + " dives=" + cmd.entity.brain.elytraDives() + " status=" + cmd.entity.brain.status());
+                });
+                System.out.println(line);
+                if (i == 2) ctx.takeScreenshot("28-pvp-raid-approaching");
+            }
+            ctx.takeScreenshot("29-pvp-raid-arrived");
+            double endDist = world.getServer().computeOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                return io.github.phelllo.botmanager.world.NullMode.enemies(sv, p.getUUID()).stream().mapToDouble(r -> r.entity.distanceTo(p)).min().orElse(999);
+            });
+            check(endDist < startDist - 8 || endDist < 6, "the raid closes in on the player: from " + startDist + " to " + endDist);
+            world.getServer().runOnServer(sv -> io.github.phelllo.botmanager.net.BotActions.run(sv.getPlayerList().getPlayers().get(0), named("pvpClear")));
+            ctx.waitTicks(10);
+            check(world.getServer().computeOnServer(sv -> io.github.phelllo.botmanager.world.NullMode.enemies(sv, sv.getPlayerList().getPlayers().get(0).getUUID()).size()) == 0, "enemies removed");
         }
     }
 
@@ -385,6 +431,12 @@ public class BotClientTests implements FabricClientGameTest {
 
     static io.github.phelllo.botmanager.world.OwnerPrefs prefs(MinecraftServer server) {
         return BotManager.data(server).prefs(server.getPlayerList().getPlayers().get(0).getUUID());
+    }
+
+    private static net.minecraft.nbt.CompoundTag named(String action) {
+        net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+        t.putString("action", action);
+        return t;
     }
 
     static int count(MinecraftServer server) {

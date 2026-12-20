@@ -31,6 +31,7 @@ public final class BotTargeting {
         String mode = combatMode(r, data);
         double range = r.settings.num("range");
         ServerPlayer owner = level.getServer().getPlayerList().getPlayer(r.owner);
+        if (owner == null && level.getPlayerByUUID(r.owner) instanceof ServerPlayer sp) owner = sp;
         if (owner != null && owner.level() != level) owner = null;
         boolean passive = mode.equals("PASSIVE");
 

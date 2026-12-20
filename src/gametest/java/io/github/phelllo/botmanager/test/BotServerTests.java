@@ -75,6 +75,15 @@ public class BotServerTests {
         if (!ok) h.fail(Component.literal(what));
     }
 
+    private String act(ServerPlayer p, BotRecord r, String action, String value, String key) {
+        CompoundTag t = new CompoundTag();
+        t.putString("action", action);
+        t.putString("value", value);
+        t.putString("key", key);
+        if (r != null) t.putString("bot", r.id.toString());
+        return BotActions.run(p, t);
+    }
+
     private String act(ServerPlayer p, BotRecord r, String action, String value) {
         CompoundTag t = new CompoundTag();
         t.putString("action", action);
@@ -1473,5 +1482,122 @@ public class BotServerTests {
         check(h, act(p, null, "presetImport", "not a preset").contains("doesn't contain"), "garbage is refused");
         PresetManager.delete("ClipBot");
         h.succeed();
+    }
+
+    @GameTest(maxTicks = 400)
+    public void pvpNullRaidHuntsTheOwner(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        p.getAbilities().invulnerable = false;
+        var server = h.getLevel().getServer();
+        String msg = act(p, null, "pvpNull", "6");
+        var enemies = io.github.phelllo.botmanager.world.NullMode.enemies(server, p.getUUID());
+        check(h, enemies.size() == 6, "6 raiders expected, got " + enemies.size() + " (" + msg + ")");
+        check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).isEmpty(), "a raid is not the friendly army");
+        check(h, enemies.stream().anyMatch(r -> r.settings.name().startsWith("SpokeIsHere")), "Spoke leads the raid");
+        BotRecord commander = enemies.stream().filter(r -> r.settings.str("nullRole").equals("COMMANDER")).findFirst().orElse(null);
+        check(h, commander != null && commander.entity.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA) && commander.entity.getMainHandItem().is(Items.MACE), "the commander has an elytra and a mace");
+        check(h, count(commander.entity, Items.FIREWORK_ROCKET) >= 3, "the commander carries rockets");
+        check(h, enemies.stream().allMatch(r -> count(r.entity, Items.COBBLESTONE) >= 64 && count(r.entity, Items.NETHERITE_PICKAXE) == 1), "raiders carry blocks and a pickaxe");
+        check(h, enemies.stream().allMatch(r -> !BotManager.isFriendly(r, p)), "raiders are not friendly to their owner");
+        check(h, enemies.stream().allMatch(r -> BotTargeting.find(r.entity, h.getLevel()) == p), "raiders pick their owner as the target");
+        check(h, act(p, null, "pvpNull", "6").contains("already"), "only one raid at a time");
+        check(h, act(p, null, "pvpClear", "").contains("Removed 6"), "remove all enemies");
+        check(h, io.github.phelllo.botmanager.world.NullMode.enemies(server, p.getUUID()).isEmpty(), "no enemies left");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 400)
+    public void pvpOnAndOffSwitchSides(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        p.getAbilities().invulnerable = false;
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        check(h, BotManager.isFriendly(b.record(), p), "friends by default");
+        act(p, null, "all", "pvpOn");
+        check(h, b.record().settings.bool("pvpEnemy") && !BotManager.isFriendly(b.record(), p), "pvpOn makes the bot an enemy");
+        check(h, BotTargeting.find(b, h.getLevel()) == p, "the enemy targets its owner");
+        act(p, null, "all", "pvpOff");
+        check(h, !b.record().settings.bool("pvpEnemy") && BotManager.isFriendly(b.record(), p), "pvpOff makes it a friend again");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 400)
+    public void pvpFriendsFightEnemies(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity ally = bot(h, p, "FOLLOW", "AGGRESSIVE");
+        BotEntity foe = bot(h, p, "IDLE", "AGGRESSIVE");
+        foe.record().settings.tag.putBoolean("pvpEnemy", true);
+        foe.snapTo(ally.getX() + 3, ally.getY(), ally.getZ());
+        check(h, BotTargeting.find(ally, h.getLevel()) == foe, "a friendly bot fights the enemy bot");
+        check(h, !BotManager.isFriendly(ally.record(), foe) && !BotManager.isFriendly(foe.record(), ally), "sides are not friendly to each other");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 400)
+    public void pvpFighterDatabase(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        PresetManager.SURVIVAL_FOR_TESTS.add(p.getUUID());
+        var server = h.getLevel().getServer();
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        b.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+        b.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+        String fname = "Fighter" + (System.nanoTime() % 100000);
+        check(h, act(p, b.record(), "fighterSave", fname).startsWith("Saved"), "save the fighter");
+        check(h, io.github.phelllo.botmanager.preset.FighterStore.list().contains(fname), "fighter is in the database");
+        int before = BotManager.ownedBy(server, p.getUUID()).size();
+        check(h, act(p, null, "fighterSpawn", fname, "3:fight").contains("3 x"), "spawn 3 enemy copies");
+        var all = BotManager.ownedBy(server, p.getUUID());
+        var copies = all.stream().filter(r -> r.settings.bool("pvpEnemy")).toList();
+        check(h, all.size() == before + 3 && copies.size() == 3, "three enemy copies, got " + copies.size());
+        check(h, copies.stream().allMatch(r -> r.entity.getMainHandItem().is(Items.DIAMOND_SWORD) && r.entity.getItemBySlot(EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE)), "copies keep the saved gear even in survival");
+        check(h, act(p, null, "fighterSpawn", fname, "2:ally").contains("2 x"), "spawn 2 allies");
+        long allies = BotManager.ownedBy(server, p.getUUID()).stream().filter(r -> !r.settings.bool("pvpEnemy") && r.entity != null && r.entity.getMainHandItem().is(Items.DIAMOND_SWORD) && r != b.record()).count();
+        check(h, allies == 2, "two ally copies, got " + allies);
+        io.github.phelllo.botmanager.preset.FighterStore.delete(fname);
+        check(h, !io.github.phelllo.botmanager.preset.FighterStore.list().contains(fname), "fighter deleted");
+        act(p, null, "pvpClear", "");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 600)
+    public void pvpEnemyDiesForGood(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        var server = h.getLevel().getServer();
+        BotEntity b = bot(h, p, "IDLE", "AGGRESSIVE");
+        b.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+        b.record().settings.tag.putBoolean("pvpEnemy", true);
+        java.util.UUID id = b.record().id;
+        b.kill(h.getLevel());
+        h.runAfterDelay(40, () -> {
+            check(h, !BotManager.data(server).bots.containsKey(id), "a dead enemy does not respawn");
+            check(h, h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(BlockPos.ZERO)).inflate(20)).stream().anyMatch(i -> i.getItem().is(Items.DIAMOND_SWORD)), "its gear drops");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 900)
+    public void pvpEnemyDigsThroughRock(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "AGGRESSIVE");
+        b.inventory.setItem(0, new ItemStack(Items.IRON_PICKAXE));
+        b.record().settings.tag.putBoolean("dig", true);
+        b.record().settings.tag.putBoolean("build", false);
+        // A full wall of stone between the bot (x=1) and the target (x=6).
+        for (int z = 0; z < 8; z++) for (int y = 2; y <= 7; y++) h.setBlock(4, y, z, Blocks.STONE);
+        Mob target = dummy(h, 6, 2);
+        tough(target);
+        b.snapTo(h.absoluteVec(new Vec3(1.5, 2, 2.5)).x, h.absoluteVec(new Vec3(1.5, 2, 2.5)).y, h.absoluteVec(new Vec3(1.5, 2, 2.5)).z);
+        b.brain.orderAttack(target);
+        h.succeedWhen(() -> {
+            boolean open = false;
+            for (int z = 0; z < 8; z++) if (h.getBlockState(new BlockPos(4, 2, z)).isAir()) open = true;
+            check(h, open, "the bot should dig into the wall, status " + b.brain.status());
+            check(h, b.getX() > h.absoluteVec(new Vec3(4.5, 2, 2)).x - 0.5, "the bot should be through the wall, x=" + b.getX() + ", status " + b.brain.status());
+        });
     }
 }
