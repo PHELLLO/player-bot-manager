@@ -377,12 +377,13 @@ public class BotClientTests implements FabricClientGameTest {
                 ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
                 return io.github.phelllo.botmanager.world.NullMode.enemies(sv, p.getUUID()).stream().mapToDouble(r -> r.entity.distanceTo(p)).min().orElse(999);
             });
-            System.out.println(world.getServer().computeOnServer(sv -> {
+            String startLine = world.getServer().computeOnServer(sv -> {
                 ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
                 var list = io.github.phelllo.botmanager.world.NullMode.enemies(sv, p.getUUID());
                 return "PVPCHECK start: avg=" + (int) list.stream().mapToDouble(r -> r.entity.distanceTo(p)).average().orElse(0)
                         + " within10=" + list.stream().filter(r -> r.entity.distanceTo(p) < 10).count();
-            }));
+            });
+            System.out.println(startLine);
             for (int i = 0; i < 10; i++) {
                 ctx.waitTicks(50);
                 String line = world.getServer().computeOnServer(sv -> {
