@@ -11,7 +11,7 @@ A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, giv
    - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
    - Mac: `~/Library/Application Support/minecraft/mods`
    - Linux: `~/.minecraft/mods`
-5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.6.0.jar`.
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.7.0.jar`.
 6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
 
 ## Command wheel
@@ -88,6 +88,12 @@ Bot limit, defaults for new bots, respawn delay, autosave, how often the AI thin
 Open the **NULL** tab and press **Spawn NULL army (35)**. You get 35 black-skinned soldiers with corrupted names (like `21AXN2KD`), led by President `SpokeIsHere`, in a team called NULL where you are the leader, plus an enchanted **Totem of NULL** (vanishing curse). Hold it in a hand. When it pops (you take a deadly hit), every NULL soldier dies for good and all their gear scatters. Soldiers killed one by one also stay dead. "Get another Totem" gives a new one while the army lives.
 Ranks: President Spoke (gold trim), the commander `_________` (mace, quartz trim), `____X____`/`____Y____`/`____Z____` (quartz trim), Generals (every 10th soldier, long names like `_9eKbKoC7tiq_`, redstone trim), then soldiers (netherite trim). Soldiers raise their shield against close enemies and archers, eat an enchanted golden apple when badly hurt (even in melee) and throw ender pearls at enemies 6+ blocks away. **Lead** = follow in a V and attack, **Hold** = ring around you and only defend. Tested with two players' armies at once (mock players, not two real clients).
 From the Unstable SMP wiki: the NULL faction, its leaders (JamatoP, now SpokeIsHere), the blanked names `_________`, `____X____`, `____Y____`, `____Z____`, and the Totem of NULL. Made up here: 35 soldiers, random names, pitch-black skin (no eyes), fully enchanted netherite gear, a Null-pattern shield, 16 ender pearls, 16 enchanted golden apples (all free items). The wiki did not confirm real soldier names.
+
+## PvP (new in 1.7.0)
+The **PvP** tab has two pages.
+- **NULL raid:** *Spawn NULL to fight me* sends 1 to 35 NULL soldiers (slider) from 22 to 32 blocks away to hunt **you**. Spoke leads them. They throw ender pearls, raise shields, eat enchanted golden apples, **build up with blocks** if you are high and **tunnel with a pickaxe** (down or through rock) if you are underground. The commander `_________` wears an **elytra**, rockets up about 20 blocks above you, glides over and **dives with the mace**. Soldiers killed in PvP stay dead and drop their gear. *Remove all enemies* clears the raid without loot. Your own bots fight the enemies for you. In Creative you can't be hurt, so test in Survival.
+- **Single bot PvP:** the *How many bots* slider sets the count. *Ticked bots fight me* turns the bots you ticked on Home (or all) into enemies, after you gave them armor and tools in the Inventory tab; *Make them friends again* reverses it. The **fighter database**: pick a bot, type a name, *Save as fighter* (settings, armor, tools and items are kept in `config/botmanager/fighters`). Each fighter has **Fight me** (spawns that many copies as enemies), **Dupe (ally)** (copies as your allies) and **Delete**. Fighters keep their items, so spawning copies creates those items again.
+Limits: digging only goes down or sideways (not up through rock), the elytra combo needs 20 free blocks above the commander and rockets, and nothing here has been tested with two real players on a server.
 
 ## Appearance (new in 1.6.0)
 Settings tab, top section: six color themes (Violet, Ocean, Emerald, Crimson, Sunset, Mono), three styles (Dark, Midnight, Slate), window size (Small, Normal, Large), panel opacity, how much the game behind is darkened, corner roundness, animations on or off, and Reset. It only changes how the menu looks, applies instantly and is saved in `config/botmanager/appearance.json`. Tested by clicking the buttons in the real game.
