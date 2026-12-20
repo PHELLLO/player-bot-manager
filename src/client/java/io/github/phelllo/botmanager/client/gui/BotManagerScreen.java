@@ -63,7 +63,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
 
     public static void openTab(Tab t) {
         tab = t;
-        if (net.minecraft.client.Minecraft.getInstance().screen instanceof BotManagerScreen s) s.scroll = 0;
+        if (net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof BotManagerScreen s) s.scroll = 0;
     }
 
     @Override
