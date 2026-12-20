@@ -51,6 +51,7 @@ public final class NullMode {
     private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final Random RANDOM = new Random();
     private static final Map<UUID, Boolean> HAD_TOTEM = new HashMap<>();
+    private static final Map<UUID, UUID> lastTotemOwner = new HashMap<>();
 
     private NullMode() {}
 
@@ -327,10 +328,17 @@ public final class NullMode {
 
     public static void watch(MinecraftServer server, ServerPlayer p) {
         boolean has = holdsTotem(p);
+        UUID held = totemOwner(p.getMainHandItem()) != null ? totemOwner(p.getMainHandItem()) : totemOwner(p.getOffhandItem());
+        if (held != null) lastTotemOwner.put(p.getUUID(), held);
         Boolean had = HAD_TOTEM.put(p.getUUID(), has);
         if (had != null && had && !has) {
             MobEffectInstance regen = p.getEffect(MobEffects.REGENERATION);
-            if (regen != null && regen.getDuration() >= 880) collapse(server, p.getUUID(), p);
+            MobEffectInstance absorb = p.getEffect(MobEffects.ABSORPTION);
+            boolean popped = (regen != null && regen.getDuration() >= 800) || (absorb != null && absorb.getDuration() >= 700);
+            if (popped) {
+                UUID owner = lastTotemOwner.getOrDefault(p.getUUID(), p.getUUID());
+                collapse(server, owner, p);
+            }
         }
     }
 
