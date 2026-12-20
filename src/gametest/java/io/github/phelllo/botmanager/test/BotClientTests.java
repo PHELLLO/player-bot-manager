@@ -377,15 +377,21 @@ public class BotClientTests implements FabricClientGameTest {
                 ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
                 return io.github.phelllo.botmanager.world.NullMode.enemies(sv, p.getUUID()).stream().mapToDouble(r -> r.entity.distanceTo(p)).min().orElse(999);
             });
-            for (int i = 0; i < 8; i++) {
+            System.out.println(world.getServer().computeOnServer(sv -> {
+                ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
+                var list = io.github.phelllo.botmanager.world.NullMode.enemies(sv, p.getUUID());
+                return "PVPCHECK start: avg=" + (int) list.stream().mapToDouble(r -> r.entity.distanceTo(p)).average().orElse(0)
+                        + " within10=" + list.stream().filter(r -> r.entity.distanceTo(p) < 10).count();
+            }));
+            for (int i = 0; i < 10; i++) {
                 ctx.waitTicks(50);
                 String line = world.getServer().computeOnServer(sv -> {
                     ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
                     var list = io.github.phelllo.botmanager.world.NullMode.enemies(sv, p.getUUID());
                     double nearest = list.stream().mapToDouble(r -> r.entity.distanceTo(p)).min().orElse(999);
                     var cmd = list.stream().filter(r -> r.settings.str("nullRole").equals("COMMANDER")).findFirst().orElse(null);
-                    return "PVPCHECK nearest=" + (int) nearest + " alive=" + list.size() + (cmd == null || cmd.entity == null ? "" : " commanderY=" + (int) cmd.entity.getY() + " playerY=" + (int) p.getY()
-                            + " dives=" + cmd.entity.brain.elytraDives() + " status=" + cmd.entity.brain.status());
+                    return "PVPCHECK nearest=" + (int) nearest + " avg=" + (int) list.stream().mapToDouble(r -> r.entity.distanceTo(p)).average().orElse(0) + " alive=" + list.size() + (cmd == null || cmd.entity == null ? "" : " commanderY=" + (int) cmd.entity.getY() + " playerY=" + (int) p.getY()
+                            + " flying=" + cmd.entity.isFallFlying() + " peak=" + (int) cmd.entity.brain.elytraPeak() + " dives=" + cmd.entity.brain.elytraDives() + " status=" + cmd.entity.brain.status());
                 });
                 System.out.println(line);
                 if (i == 2) ctx.takeScreenshot("28-pvp-raid-approaching");

@@ -72,15 +72,16 @@ final class BotElytra {
         return true;
     }
 
+    /** Points the bot (and so its flight path) at {@code to}, or steeply upward toward it when {@code up}. */
     private void face(Vec3 to, boolean up) {
         Vec3 d = to.subtract(bot.position());
+        double flat = Math.max(Math.sqrt(d.x * d.x + d.z * d.z), 0.1);
+        Vec3 aim = up ? bot.position().add(d.x / flat * 6, 12, d.z / flat * 6) : to;
         float yaw = (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90);
-        double flat = Math.sqrt(d.x * d.x + d.z * d.z);
-        float pitch = up ? -55f : (float) -Math.toDegrees(Math.atan2(d.y, Math.max(flat, 0.1)));
         bot.setYRot(yaw);
         bot.setYHeadRot(yaw);
-        bot.yBodyRot = yaw;
-        bot.setXRot(Math.clamp(pitch, -70f, 40f));
+        // The look control would otherwise level the pitch out every tick.
+        bot.getLookControl().setLookAt(aim.x, aim.y, aim.z, 90f, 90f);
     }
 
     /** Returns true while the bot is flying; the caller should not steer it then. */
@@ -109,7 +110,7 @@ final class BotElytra {
                 if (++ticks > 300) { abort(600); return false; }
                 face(over, true);
                 if (!bot.isFallFlying()) {
-                    if (!bot.onGround() && ticks > 4) bot.glide(true);
+                    if (!bot.onGround()) bot.glide(true);
                     else bot.getJumpControl().jump();
                     return true;
                 }
