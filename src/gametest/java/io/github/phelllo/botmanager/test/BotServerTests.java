@@ -1501,6 +1501,7 @@ public class BotServerTests {
         check(h, enemies.stream().allMatch(r -> count(r.entity, Items.COBBLESTONE) >= 64 && count(r.entity, Items.NETHERITE_PICKAXE) == 1), "raiders carry blocks and a pickaxe");
         check(h, enemies.stream().allMatch(r -> !BotManager.isFriendly(r, p)), "raiders are not friendly to their owner");
         check(h, enemies.stream().allMatch(r -> BotTargeting.find(r.entity, h.getLevel()) == p), "raiders pick their owner as the target");
+        check(h, enemies.stream().allMatch(r -> r.entity.distanceTo(p) > 12), "raiders start far away, nearest " + enemies.stream().mapToDouble(r -> r.entity.distanceTo(p)).min().orElse(0));
         check(h, act(p, null, "pvpNull", "6").contains("already"), "only one raid at a time");
         check(h, act(p, null, "pvpClear", "").contains("Removed 6"), "remove all enemies");
         check(h, io.github.phelllo.botmanager.world.NullMode.enemies(server, p.getUUID()).isEmpty(), "no enemies left");
