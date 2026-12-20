@@ -99,7 +99,7 @@ public final class BotManager {
         if (preset != null) {
             r.entityData = preset.getCompoundOrEmpty("entity").copy();
             for (String k : List.of("Pos", "Motion", "Rotation", "UUID", "Passengers", "sleeping_pos")) r.entityData.remove(k);
-            if (!io.github.phelllo.botmanager.preset.PresetManager.mayCopyItems(owner)) io.github.phelllo.botmanager.preset.PresetManager.stripItems(r.entityData);
+            if (!preset.getBooleanOr("keepItems", false) && !io.github.phelllo.botmanager.preset.PresetManager.mayCopyItems(owner)) io.github.phelllo.botmanager.preset.PresetManager.stripItems(r.entityData);
         }
         BlockPos at = spotNear(owner);
         place(r, level, at);
@@ -266,7 +266,7 @@ public final class BotManager {
         if (r.entity != bot) return;
         r.deaths++;
         tell(r, r.settings.name() + " died");
-        if (r.settings.bool("null")) {
+        if (r.settings.bool("null") || r.settings.bool("pvpEnemy")) {
             // NULL soldiers do not come back: they drop everything and are gone.
             NullMode.scatter(bot, (ServerLevel) bot.level());
             r.entity = null;
@@ -334,10 +334,11 @@ public final class BotManager {
     }
 
     public static boolean isFriendly(BotRecord r, Entity other) {
-        if (other instanceof Player p) return p.getUUID().equals(r.owner);
+        if (other instanceof Player p) return p.getUUID().equals(r.owner) && !r.settings.bool("pvpEnemy");
         if (other instanceof OwnableEntity pet && pet.getOwnerReference() != null && r.owner.equals(pet.getOwnerReference().getUUID())) return true;
         if (other instanceof BotEntity b && b.record() != null) {
             BotRecord o = b.record();
+            if (o.settings.bool("pvpEnemy") != r.settings.bool("pvpEnemy")) return false;
             BotWorldData data = data(b.level().getServer());
             BotTeam mine = data.teams.get(r.settings.str("team"));
             BotTeam theirs = data.teams.get(o.settings.str("team"));

@@ -103,6 +103,45 @@ public final class BotActions {
                 BotRecord r = BotManager.spawn(player, preset);
                 return r == null ? "Bot limit reached (" + BotConfig.get().maxBots + ")" : "Spawned " + r.settings.name() + " from " + value;
             }
+            case "pvpNull" -> {
+                int n = 35;
+                try { n = Integer.parseInt(value.strip()); } catch (NumberFormatException ignored) { }
+                return io.github.phelllo.botmanager.world.NullMode.spawn(player, n, true);
+            }
+            case "pvpClear" -> {
+                int n = io.github.phelllo.botmanager.world.NullMode.clearEnemies(server, player.getUUID());
+                return n == 0 ? "No PvP enemies to remove" : "Removed " + n + " PvP enemies";
+            }
+            case "fighterDelete" -> {
+                return io.github.phelllo.botmanager.preset.FighterStore.delete(value) ? "Deleted fighter " + value : "Could not delete fighter";
+            }
+            case "fighterSpawn" -> {
+                CompoundTag fighter = io.github.phelllo.botmanager.preset.FighterStore.load(value);
+                if (fighter == null) return "Could not read fighter " + value;
+                String[] parts = in.getStringOr("key", "1:fight").split(":");
+                int n = 1;
+                try { n = Math.clamp(Integer.parseInt(parts[0]), 1, 50); } catch (NumberFormatException ignored) { }
+                boolean fight = parts.length < 2 || parts[1].equals("fight");
+                int made = 0;
+                for (int i = 0; i < n; i++) {
+                    BotRecord copy = BotManager.spawn(player, fighter.copy(), false, st -> {
+                        if (fight) {
+                            st.tag.putBoolean("pvpEnemy", true);
+                            st.tag.putString("behavior", "IDLE");
+                            st.tag.putString("combat", "AGGRESSIVE");
+                            st.tag.putBoolean("build", true);
+                            st.tag.putBoolean("dig", true);
+                            st.tag.putBoolean("retreat", false);
+                        }
+                    });
+                    if (copy == null) break;
+                    if (fight && copy.entity != null) io.github.phelllo.botmanager.world.NullMode.placeAround(player, copy, 14 + i % 6);
+                    made++;
+                }
+                if (made == 0) return "Bot limit reached (" + BotConfig.get().maxBots + ")";
+                return made + (fight ? " x " + value + " are coming to fight you" : " x " + value + " joined you as allies")
+                        + (made < n ? " (stopped at the bot limit)" : "");
+            }
             case "presetDelete" -> {
                 return PresetManager.delete(value) ? "Deleted preset " + value : "Could not delete preset";
             }
@@ -216,6 +255,11 @@ public final class BotActions {
                 return PresetManager.save(presetName, PresetManager.fromRecord(r, t == null ? "" : t.name))
                         ? "Saved preset " + PresetManager.clean(presetName) : "Enter a valid preset name";
             }
+            case "fighterSave" -> {
+                String fname = value.isBlank() ? name : value;
+                return io.github.phelllo.botmanager.preset.FighterStore.save(fname, r)
+                        ? "Saved " + name + " to the fighter database as " + PresetManager.clean(fname) : "Enter a valid fighter name";
+            }
             case "presetLoad" -> {
                 CompoundTag preset = PresetManager.load(value);
                 if (preset == null) return "Could not read preset " + value;
@@ -301,6 +345,24 @@ public final class BotActions {
         if (mine.isEmpty()) return "You don't have any bots right now";
         String count = mine.size() + (mine.size() == 1 ? " bot" : " bots");
         switch (order) {
+            case "pvpOn", "pvpOff" -> {
+                boolean on = order.equals("pvpOn");
+                for (BotRecord r : mine) {
+                    r.settings.tag.putBoolean("pvpEnemy", on);
+                    if (on) {
+                        r.settings.tag.putString("combat", "AGGRESSIVE");
+                        r.settings.tag.putBoolean("build", true);
+                        r.settings.tag.putBoolean("dig", true);
+                        r.settings.tag.putBoolean("retreat", false);
+                        BotManager.setBehavior(r, "IDLE");
+                    } else {
+                        r.settings.tag.putBoolean("dig", false);
+                        if (r.entity != null) r.entity.brain.stopAttacking();
+                        BotManager.setBehavior(r, "FOLLOW");
+                    }
+                }
+                return on ? count + " turned into enemies. They will hunt you." : count + " are friends again";
+            }
             case "follow", "stay" -> {
                 for (BotRecord r : mine) {
                     if (r.entity != null) r.entity.brain.stopAttacking();
@@ -387,6 +449,9 @@ public final class BotActions {
         ListTag presets = new ListTag();
         for (String p : PresetManager.list()) presets.add(StringTag.valueOf(p));
         out.put("presets", presets);
+        ListTag fighters = new ListTag();
+        for (String f : io.github.phelllo.botmanager.preset.FighterStore.list()) fighters.add(StringTag.valueOf(f));
+        out.put("fighters", fighters);
         var prefs = data.prefs(player.getUUID());
         out.putString("formation", prefs.formation());
         out.put("players", prefs.players().copy());

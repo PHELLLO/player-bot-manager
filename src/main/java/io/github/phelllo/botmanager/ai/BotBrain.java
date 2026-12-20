@@ -60,12 +60,16 @@ public final class BotBrain {
     public int hunger = 20;
     private String status = "Idle";
     private final BotJobs jobs;
+    private final BotDigger digger;
+    private final BotElytra elytra;
 
     public BotBrain(BotEntity bot) {
         this.bot = bot;
         this.combat = new BotCombat(bot);
         this.builder = new BotBuilder(bot);
         this.jobs = new BotJobs(bot);
+        this.digger = new BotDigger(bot);
+        this.elytra = new BotElytra(bot);
     }
 
     public LivingEntity target() { return target; }
@@ -397,6 +401,10 @@ public final class BotBrain {
             return;
         }
         status = "Fighting " + target.getName().getString();
+        if (!eating && elytra.tick(level, target) && elytra.active()) {
+            status = elytra.label() + ": " + target.getName().getString();
+            return;
+        }
         if (!eating) combat.tick(level, target);
         if (!eating) guardWithShield(target);
         boolean ranged = combat.usingRanged(target);
@@ -408,6 +416,10 @@ public final class BotBrain {
             halt();
         } else if (!ranged && builder.tick(level, target, 2.2)) {
             status = "Building to " + target.getName().getString();
+            stuckTicks = 0;
+            return;
+        } else if (!ranged && !eating && digger.tick(level, target)) {
+            status = "Digging to " + target.getName().getString();
             stuckTicks = 0;
             return;
         } else if (!ranged && d < 3.6 && r.settings.str("skill").equals("PRO")) {
@@ -424,6 +436,11 @@ public final class BotBrain {
         if (d > 6) sprintJump();
         jumpIfStuck();
     }
+
+    /** For tests: how many mace dives this bot has started. */
+    public int elytraDives() { return elytra.dives; }
+
+    public double elytraPeak() { return elytra.peakHeight; }
 
     private void halt() {
         bot.setSprinting(false);

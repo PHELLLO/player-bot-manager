@@ -43,6 +43,7 @@ import java.util.UUID;
 public final class NullMode {
     public static final int SIZE = 35;
     public static final String TEAM = "NULL";
+    public static final String RAIDERS = "NULL Raiders";
     public static final String SKIN = "builtin:null";
     public static final String PRESIDENT = "SpokeIsHere";
     /** Names that appear (blanked out) on the Unstable SMP wiki's NULL page. */
@@ -61,21 +62,54 @@ public final class NullMode {
         return b.toString();
     }
 
+    /** The player's own (friendly) NULL army. */
     public static List<BotRecord> soldiers(MinecraftServer server, UUID owner) {
         List<BotRecord> out = new ArrayList<>();
-        for (BotRecord r : BotManager.ownedBy(server, owner)) if (r.settings.bool("null")) out.add(r);
+        for (BotRecord r : BotManager.ownedBy(server, owner)) if (r.settings.bool("null") && !r.settings.bool("pvpEnemy")) out.add(r);
         return out;
     }
 
-    /** Spawns the army, the NULL team and the Totem. Returns a message for the player. */
+    /** NULL soldiers (or any bots) that are fighting their owner in PvP. */
+    public static List<BotRecord> enemies(MinecraftServer server, UUID owner) {
+        List<BotRecord> out = new ArrayList<>();
+        for (BotRecord r : BotManager.ownedBy(server, owner)) if (r.settings.bool("pvpEnemy")) out.add(r);
+        return out;
+    }
+
+    /** Removes every PvP enemy without loot. Returns how many were removed. */
+    public static int clearEnemies(MinecraftServer server, UUID owner) {
+        BotWorldData data = BotManager.data(server);
+        List<BotRecord> all = enemies(server, owner);
+        for (BotRecord r : all) {
+            if (r.entity != null) r.entity.discard();
+            r.entity = null;
+            data.bots.remove(r.id);
+        }
+        data.teams.values().removeIf(t -> t.owner.equals(owner.toString()) && t.name.equals(RAIDERS));
+        data.setDirty();
+        return all.size();
+    }
+
+    /** Spawns the player's own army, the NULL team and the Totem. */
     public static String spawn(ServerPlayer player) {
+        return spawn(player, SIZE, false);
+    }
+
+    /**
+     * Spawns NULL. Friendly: the player leads team NULL and gets the Totem. Hostile ("raid"): the soldiers
+     * come from a distance and hunt the player, with Spoke as their leader.
+     */
+    public static String spawn(ServerPlayer player, int count, boolean hostile) {
         MinecraftServer server = player.level().getServer();
         BotWorldData data = BotManager.data(server);
-        if (!soldiers(server, player.getUUID()).isEmpty()) return "Your NULL army is already out. Pop the Totem of NULL to end it.";
+        count = Math.clamp(count, 1, SIZE);
+        if (hostile ? !enemies(server, player.getUUID()).isEmpty() : !soldiers(server, player.getUUID()).isEmpty())
+            return hostile ? "A NULL raid is already hunting you. Remove the enemies first." : "Your NULL army is already out. Pop the Totem of NULL to end it.";
+        String teamName = hostile ? RAIDERS : TEAM;
         BotTeam team = null;
-        for (BotTeam t : data.teams.values()) if (t.owner.equals(player.getUUID().toString()) && t.name.equals(TEAM)) team = t;
+        for (BotTeam t : data.teams.values()) if (t.owner.equals(player.getUUID().toString()) && t.name.equals(teamName)) team = t;
         if (team == null) {
-            team = new BotTeam(UUID.randomUUID().toString(), player.getUUID().toString(), TEAM, 0x3A3A3A);
+            team = new BotTeam(UUID.randomUUID().toString(), player.getUUID().toString(), teamName, hostile ? 0x7F1D1D : 0x3A3A3A);
             data.teams.put(team.id, team);
         }
         team.cooperate = true;
@@ -89,6 +123,7 @@ public final class NullMode {
             String n = i % 10 == 0 ? generalName() : corruptedName();
             if (!names.contains(n)) names.add(n);
         }
+        names = new ArrayList<>(names.subList(0, count));
         int made = 0;
         for (int i = 0; i < names.size(); i++) {
             String name = names.get(i);
@@ -102,16 +137,43 @@ public final class NullMode {
                 st.tag.putBoolean("null", true);
                 st.tag.putBoolean("president", role.equals("PRESIDENT"));
                 st.tag.putString("nullRole", role);
-                st.tag.putString("behavior", "FOLLOW");
+                if (hostile) {
+                    st.tag.putBoolean("pvpEnemy", true);
+                    st.tag.putString("behavior", "IDLE");
+                    st.tag.putString("combat", "AGGRESSIVE");
+                    st.tag.putString("skill", "PRO");
+                    st.tag.putBoolean("build", true);
+                    st.tag.putBoolean("dig", true);
+                    st.tag.putBoolean("retreat", false);
+                    st.tag.putBoolean("elytra", role.equals("COMMANDER"));
+                } else {
+                    st.tag.putString("behavior", "FOLLOW");
+                }
             });
             if (r == null || r.entity == null) continue;
-            equip(r.entity, role);
+            equip(r.entity, role, hostile);
+            if (hostile) placeAround(player, r, 22 + RANDOM.nextInt(10));
             made++;
         }
         data.setDirty();
         if (made == 0) return "Could not spawn NULL soldiers here";
+        if (hostile) return "NULL is coming for you: " + made + " soldiers, led by President " + PRESIDENT + ". Remove them any time in the PvP tab.";
         give(player);
         return "NULL rises: " + made + " soldiers under President " + PRESIDENT + ". You lead team NULL and hold the Totem.";
+    }
+
+    /** Puts a freshly spawned bot on solid ground about {@code distance} blocks from the player, in a random direction. */
+    public static void placeAround(ServerPlayer player, BotRecord r, int distance) {
+        double angle = RANDOM.nextDouble() * Math.PI * 2;
+        ServerLevel level = player.level();
+        net.minecraft.core.BlockPos want = net.minecraft.core.BlockPos.containing(player.getX() + Math.cos(angle) * distance, player.getY(), player.getZ() + Math.sin(angle) * distance);
+        net.minecraft.core.BlockPos ground = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, want);
+        net.minecraft.core.BlockPos safe = BotManager.findSafeSpot(level, ground, 4);
+        if (safe == null || Math.abs(safe.getY() - player.getY()) > 24) return;
+        r.entity.snapTo(safe.getX() + 0.5, safe.getY(), safe.getZ() + 0.5);
+        r.x = r.entity.getX();
+        r.y = r.entity.getY();
+        r.z = r.entity.getZ();
     }
 
     public static String generalName() {
@@ -122,7 +184,7 @@ public final class NullMode {
     }
 
     /** Roles: PRESIDENT (gold trim), COMMANDER and QUARTZ (quartz trim), GENERAL (redstone trim), SOLDIER (flow-pattern trim, no color change). */
-    private static void equip(BotEntity bot, String role) {
+    private static void equip(BotEntity bot, String role, boolean hostile) {
         var ra = bot.level().registryAccess();
         var reg = ra.lookupOrThrow(Registries.ENCHANTMENT);
         ItemStack weapon;
@@ -152,6 +214,23 @@ public final class NullMode {
         bot.setItemSlot(EquipmentSlot.OFFHAND, nullShield(bot, reg));
         bot.inventory.setItem(0, new ItemStack(Items.ENDER_PEARL, 16));
         bot.inventory.setItem(1, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 16));
+        if (hostile) {
+            // Raiders can climb with blocks, tunnel with a pickaxe, and the commander flies with an elytra.
+            bot.inventory.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
+            bot.inventory.setItem(3, new ItemStack(Items.COBBLESTONE, 64));
+            ItemStack pick = new ItemStack(Items.NETHERITE_PICKAXE);
+            enchant(reg, pick, Enchantments.EFFICIENCY, 5, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+            bot.inventory.setItem(4, pick);
+            if (role.equals("COMMANDER")) {
+                ItemStack rockets = new ItemStack(Items.FIREWORK_ROCKET, 64);
+                rockets.set(DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(3, List.of()));
+                bot.inventory.setItem(5, rockets);
+                bot.inventory.setItem(6, chest);
+                ItemStack elytra = new ItemStack(Items.ELYTRA);
+                enchant(reg, elytra, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+                chest = elytra;
+            }
+        }
         bot.setItemSlot(EquipmentSlot.HEAD, head);
         bot.setItemSlot(EquipmentSlot.CHEST, chest);
         bot.setItemSlot(EquipmentSlot.LEGS, legs);

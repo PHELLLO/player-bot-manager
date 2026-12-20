@@ -34,6 +34,16 @@ public final class BotTargeting {
         if (owner != null && owner.level() != level) owner = null;
         boolean passive = mode.equals("PASSIVE");
 
+        // PvP enemies hunt their owner; the owner's friendly bots hunt the enemies.
+        if (r.settings.bool("pvpEnemy")) {
+            if (owner != null && owner.isAlive() && owner.canBeSeenAsEnemy() && bot.distanceTo(owner) <= 96 && valid(bot, owner)) return owner;
+            LivingEntity ally = nearestPvpBot(bot, data, true, 24);
+            if (ally != null) return ally;
+        } else if (!passive) {
+            LivingEntity foe = nearestPvpBot(bot, data, false, range);
+            if (foe != null) return foe;
+        }
+
         // Players on the owner's hate list are attacked on sight, whatever the combat mode.
         var prefs = data.prefs(r.owner);
         java.util.List<LivingEntity> hated = new java.util.ArrayList<>();
@@ -92,6 +102,24 @@ public final class BotTargeting {
             return threats.isEmpty() ? null : spread(bot, data, threats);
         }
         return null;
+    }
+
+    /** The nearest living bot on the other side of the PvP fight, or null. */
+    private static LivingEntity nearestPvpBot(BotEntity bot, BotWorldData data, boolean seekFriends, double range) {
+        BotRecord r = bot.record();
+        LivingEntity best = null;
+        double bestD = range;
+        for (BotRecord o : data.bots.values()) {
+            if (o == r || o.entity == null || o.dead || !o.owner.equals(r.owner)) continue;
+            if (o.settings.bool("pvpEnemy") == r.settings.bool("pvpEnemy")) continue;
+            if (!valid(bot, o.entity)) continue;
+            double d = bot.distanceTo(o.entity);
+            if (d < bestD) {
+                bestD = d;
+                best = o.entity;
+            }
+        }
+        return best;
     }
 
     /** Picks the threat that the fewest of this owner's other bots are already fighting, so bots split up. */

@@ -15,6 +15,7 @@ public final class ClientState {
     public static List<CompoundTag> bots = List.of();
     public static List<CompoundTag> teams = List.of();
     public static List<String> presets = List.of();
+    public static List<String> fighters = List.of();
     public static BotConfig config = new BotConfig();
     public static String message = "";
     public static long messageUntil;
@@ -32,6 +33,10 @@ public final class ClientState {
         List<String> names = new ArrayList<>();
         for (int i = 0; i < p.size(); i++) p.get(i).asString().ifPresent(names::add);
         presets = names;
+        ListTag fl = data.getListOrEmpty("fighters");
+        List<String> fnames = new ArrayList<>();
+        for (int i = 0; i < fl.size(); i++) fl.get(i).asString().ifPresent(fnames::add);
+        fighters = fnames;
         BotConfig c = new Gson().fromJson(data.getStringOr("config", "{}"), BotConfig.class);
         if (c != null) config = c;
         String m = data.getStringOr("message", "");
