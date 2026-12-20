@@ -216,6 +216,11 @@ public class BotEntity extends PathfinderMob {
         if (!wasDead && !level().isClientSide() && record != null) BotManager.onDeath(this);
     }
 
+    /** Starts or stops gliding (needs an elytra; the game ends it again on landing). */
+    public void glide(boolean on) {
+        setSharedFlag(7, on);
+    }
+
     public void dropEverything(ServerLevel level) {
         for (ItemStack stack : takeEverything()) spawnAtLocation(level, stack);
     }

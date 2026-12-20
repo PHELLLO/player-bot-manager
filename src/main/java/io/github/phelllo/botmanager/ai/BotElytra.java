@@ -39,7 +39,7 @@ final class BotElytra {
     }
 
     private void abort(int cool) {
-        if (bot.isFallFlying()) bot.stopFallFlying();
+        if (bot.isFallFlying()) bot.glide(false);
         phase = Phase.IDLE;
         cooldown = cool;
         ticks = 0;
@@ -109,7 +109,7 @@ final class BotElytra {
                 if (++ticks > 300) { abort(600); return false; }
                 face(over, true);
                 if (!bot.isFallFlying()) {
-                    if (!bot.onGround() && ticks > 4) bot.startFallFlying();
+                    if (!bot.onGround() && ticks > 4) bot.glide(true);
                     else bot.getJumpControl().jump();
                     return true;
                 }
@@ -124,7 +124,7 @@ final class BotElytra {
                 // Head for a point above the target, keeping height.
                 face(new Vec3(target.getX(), Math.max(bot.getY() - 1, target.getY() + 12), target.getZ()), false);
                 if (rocketCooldown == 0 && bot.getDeltaMovement().horizontalDistance() < 0.9 && rockets() > 0) fireRocket(level);
-                if (flat < 6) { phase = Phase.DIVE; ticks = 0; dives++; bot.stopFallFlying(); bot.fallDistance = Math.max(bot.fallDistance, (float) (bot.getY() - target.getY())); }
+                if (flat < 6) { phase = Phase.DIVE; ticks = 0; dives++; bot.glide(false); bot.fallDistance = Math.max(bot.fallDistance, (float) (bot.getY() - target.getY())); }
                 return true;
             }
             case DIVE -> {
@@ -132,7 +132,6 @@ final class BotElytra {
                 Vec3 to = over.add(0, 0.5, 0).subtract(bot.position());
                 Vec3 v = to.normalize().scale(1.1);
                 bot.setDeltaMovement(new Vec3(v.x * 0.6, Math.min(v.y, -0.6), v.z * 0.6));
-                bot.hurtMarked = true;
                 bot.getLookControl().setLookAt(target, 60, 60);
                 return false;
             }
