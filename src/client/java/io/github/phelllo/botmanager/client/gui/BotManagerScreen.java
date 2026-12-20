@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     public enum Tab {
         HOME("Home", "⌂"), CUSTOMIZE("Customize", "✎"), INVENTORY("Inventory", "▣"), AI("AI", "⚙"),
-        COMBAT("Combat", "⚔"), ADMIN("Admin", "☠"), NULL("NULL", "◼"), TEAMS("Teams", "⚑"), PRESETS("Presets", "★"), SETTINGS("Settings", "☰");
+        COMBAT("Combat", "⚔"), PVP("PvP", "◆"), ADMIN("Admin", "☠"), NULL("NULL", "◼"), TEAMS("Teams", "⚑"), PRESETS("Presets", "★"), SETTINGS("Settings", "☰");
         final String label, icon;
         Tab(String label, String icon) { this.label = label; this.icon = icon; }
     }
@@ -43,7 +43,8 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     private double dragValue;
     private String armed = "";            // id of a destructive button waiting for its confirming click
     private long armedUntil;
-    private EditBox search, name, url, teamName, presetName, playerName;
+    private EditBox search, name, url, teamName, presetName, playerName, fighterName;
+    private static int pvpPage = 0, pvpNullCount = 35, pvpFighterCount = 1;
     private String boundBot = "";
     private int fileIndex;
 
@@ -72,6 +73,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         url = box(url, "https://.../skin.png", 500);
         teamName = box(teamName, "Team name", 32);
         presetName = box(presetName, "Preset name", 48);
+        fighterName = box(fighterName, "Fighter name", 48);
         playerName = box(playerName, "Player name", 32);
         ClientState.send("refresh", null, null, null);
     }
@@ -112,7 +114,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         hits.clear();
-        for (EditBox b : List.of(search, name, url, teamName, presetName, playerName)) b.setVisible(false);
+        for (EditBox b : List.of(search, name, url, teamName, presetName, playerName, fighterName)) b.setVisible(false);
         float open = Appearance.get().animations ? Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f) : 1f;
         open = 1 - (1 - open) * (1 - open);
         g.fill(0, 0, width, height, Ui.mix(0x00000000, Appearance.get().dimColor(), open));
@@ -151,6 +153,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
             case COMBAT -> combat(g, y);
             case ADMIN -> admin(g, y);
             case NULL -> nullTab(g, y);
+            case PVP -> pvp(g, y);
             case TEAMS -> teams(g, y);
             case PRESETS -> presets(g, y);
             case SETTINGS -> settings(g, y);
@@ -644,6 +647,68 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y = heading(g, "Safe players", y);
         y = note(g, "If one of these players hits you, your bots hold back. They only fight back after 3 hits within 10 seconds.", y);
         return playerRows(g, "SAFE", y);
+    }
+
+    public void testTypeFighterName(String text) {
+        fighterName.setValue(text);
+    }
+
+    public static void testPvpPage(int page) {
+        pvpPage = page;
+    }
+
+    private int pvp(GuiGraphicsExtractor g, int y) {
+        long enemies = ClientState.bots.stream().filter(b -> b.getCompoundOrEmpty("settings").getBooleanOr("pvpEnemy", false)).count();
+        int half = (cw - 8 - 4) / 2;
+        button(g, "pvpPage0", "NULL raid", cx, y, half, 20, pvpPage == 0 ? Ui.PURPLE : Ui.FIELD_HOVER, () -> pvpPage = 0);
+        button(g, "pvpPage1", "Single bot PvP", cx + half + 4, y, half, 20, pvpPage == 1 ? Ui.PURPLE : Ui.FIELD_HOVER, () -> pvpPage = 1);
+        y += 26;
+        g.text(font, enemies == 0 ? "No enemies hunting you right now" : "Enemies hunting you: " + enemies, cx + 2, y, enemies == 0 ? Ui.DIM : Ui.RED_HOVER, false);
+        y += 14;
+        if (pvpPage == 0) {
+            y = slider(g, "pvpNullCount", "NULL soldiers", pvpNullCount, 1, 35, "%.0f", Ui.PURPLE, y, v -> pvpNullCount = (int) Math.round(v));
+            button(g, "pvpNull", "Spawn NULL to fight me", cx, y, half, 22, Ui.RED, () -> ClientState.send("pvpNull", null, null, String.valueOf(pvpNullCount)));
+            button(g, "pvpClear", "Remove all enemies", cx + half + 4, y, half, 22, Ui.FIELD_HOVER, () -> ClientState.send("pvpClear", null, null, null));
+            y += 30;
+            y = heading(g, "What NULL does", y);
+            y = note(g, "They appear 20 to 30 blocks away with netherite gear, shield, pearls and golden apples, and hunt you. Spoke leads them.", y);
+            y = note(g, "If you are high up they build blocks to reach you. If you are underground they dig down or through rock with a pickaxe.", y);
+            y = note(g, "The commander flies on an elytra, dives from above and smashes with a mace. Soldiers killed here stay dead and drop their gear.", y);
+            return note(g, "Your own bots will fight them for you. Players in Creative can't be hurt, so test in Survival.", y);
+        }
+        y = slider(g, "pvpFighterCount", "How many bots", pvpFighterCount, 1, 20, "%.0f", Ui.PURPLE, y, v -> pvpFighterCount = (int) Math.round(v));
+        y = heading(g, "Turn your bots into enemies", y);
+        int third = (cw - 8 - 4) / 2;
+        button(g, "pvpOn", "Ticked bots fight me", cx, y, third, 20, Ui.RED, () -> ClientState.sendAll("pvpOn"));
+        button(g, "pvpOff", "Make them friends again", cx + third + 4, y, third, 20, Ui.FIELD_HOVER, () -> ClientState.sendAll("pvpOff"));
+        y += 24;
+        y = note(g, "Tick bots on the Home tab (or none to use all), give them armor and tools in the Inventory tab, then press the red button.", y);
+        y = heading(g, "Fighter database", y);
+        CompoundTag b = picker(g, y);
+        if (b != null) {
+            String id = b.getStringOr("id", "");
+            y += 27;
+            place(fighterName, cx, y + 2, cw - 124);
+            button(g, "fighterSave", "Save as fighter", cx + cw - 118, y, 110, 20, Ui.PURPLE, () -> {
+                ClientState.send("fighterSave", id, null, fighterName.getValue());
+                fighterName.setValue("");
+            });
+            y += 26;
+        } else y += 34;
+        if (ClientState.fighters.isEmpty()) return note(g, "No fighters yet. Gear up a bot, pick it above and save it. Its armor, tools and settings are kept.", y);
+        for (String f : ClientState.fighters) {
+            Ui.rounded(g, cx, y, cw - 8, 40, 5, Ui.CARD);
+            g.text(font, f + "  x" + pvpFighterCount, cx + 8, y + 5, Ui.TEXT, false);
+            int w = (cw - 8 - 8 - 6) / 3;
+            int bx = cx + 4, by = y + 17;
+            button(g, "fFight:" + f, "Fight me", bx, by, w, 19, Ui.RED, () -> ClientState.send("fighterSpawn", null, pvpFighterCount + ":fight", f));
+            bx += w + 3;
+            button(g, "fAlly:" + f, "Dupe (ally)", bx, by, w, 19, Ui.BLUE, () -> ClientState.send("fighterSpawn", null, pvpFighterCount + ":ally", f));
+            bx += w + 3;
+            danger(g, "fDelete:" + f, "Delete", bx, by, w, 19, () -> ClientState.send("fighterDelete", null, null, f));
+            y += 45;
+        }
+        return note(g, "Fighters keep their items. Spawning copies creates those items again.", y);
     }
 
     private int nullTab(GuiGraphicsExtractor g, int y) {
