@@ -321,7 +321,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y += 28;
         ClientState.ticked.retainAll(ClientState.bots.stream().map(b -> b.getStringOr("id", "")).collect(java.util.stream.Collectors.toSet()));
         int ticked = ClientState.ticked.size();
-        g.text(font, ticked == 0 ? "Tick: pick bots" : ticked + " ticked:", cx + 2, y + 6, ticked == 0 ? Ui.DIM : Ui.TEXT, false);
+        g.text(font, ticked == 0 ? "Tick boxes, then order:" : ticked + " ticked, order them:", cx + 2, y + 6, ticked == 0 ? Ui.DIM : Ui.TEXT, false);
         if (ticked > 0 || ClientState.bots.size() > 1) {
             int ox = cx + cw - 8 - 5 * 41 - 4;
             String[][] orders = {{"follow", "Follow"}, {"stay", "Stay"}, {"guard", "Guard"}, {"attack", "Attack"}};
@@ -370,13 +370,13 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
             button(g, "follow:" + id, follow ? "Follow ON" : "Follow OFF", bx, by, bw + 15, 19, follow ? 0xFF15803D : Ui.FIELD_HOVER,
                     () -> ClientState.send(follow ? "idle" : "follow", id, null, null));
             bx += bw + 18;
-            button(g, "anger:" + id, anger ? "Anger ON" : "Anger OFF", bx, by, bw + 13, 19, anger ? 0xFF15803D : Ui.FIELD_HOVER,
+            button(g, "anger:" + id, anger ? "Fights back" : "Passive hits", bx, by, bw + 13, 19, anger ? 0xFF15803D : Ui.FIELD_HOVER,
                     () -> set(b, "anger", !anger));
             bx += bw + 16;
             if (b.getBooleanOr("dead", false)) {
                 button(g, "revive:" + id, "Revive", bx, by, bw - 6, 19, Ui.BLUE, () -> ClientState.send("respawn", id, null, null));
             } else {
-                button(g, "inv:" + id, "Items", bx, by, bw - 6, 19, Ui.BLUE, () -> ClientState.send("inventory", id, null, null));
+                button(g, "inv:" + id, "Gear", bx, by, bw - 6, 19, Ui.BLUE, () -> ClientState.send("inventory", id, null, null));
             }
             bx += bw - 3;
             button(g, "edit:" + id, "Edit", bx, by, bw - 10, 19, Ui.PURPLE, () -> { selected = id; tab = Tab.CUSTOMIZE; scroll = 0; });
@@ -384,7 +384,13 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
             danger(g, "del:" + id, "Delete", bx, by, cx + cw - 12 - bx, 19, () -> ClientState.send("delete", id, null, null));
             y += 63;
         }
-        if (shown == 0) y = note(g, ClientState.bots.isEmpty() ? "No bots yet. Press \"+ Spawn bot\" and one will appear next to you." : "No bot matches your search.", y + 12);
+        if (ClientState.bots.isEmpty()) {
+            y = heading(g, "Welcome! Getting started", y + 4);
+            y = note(g, "1. Press \"+ Spawn bot\" above. A bot appears next to you.", y);
+            y = note(g, "2. Follow ON makes it walk with you. Edit changes its name, skin and colors. Gear opens its inventory so you can give it armor and weapons.", y);
+            y = note(g, "3. Hold " + BotManagerClient.WHEEL_KEY.getTranslatedKeyMessage().getString() + " in the game for the quick command wheel. Press " + BotManagerClient.OPEN_KEY.getTranslatedKeyMessage().getString() + " to open or close this menu.", y);
+            y = note(g, "More: Teams for groups, PvP to fight bots or NULL, NULL for the army with its totem, Settings for looks and rules.", y);
+        } else if (shown == 0) y = note(g, "No bot matches your search.", y + 12);
         return y;
     }
 
@@ -617,7 +623,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         CompoundTag team = team(s.getStringOr("team", ""));
         if (team != null && !team.getStringOr("combat", "").isEmpty())
             y = note(g, "This bot's team \"" + team.getStringOr("name", "") + "\" forces " + team.getStringOr("combat", "") + " mode. Change that in Teams.", y);
-        y = toggle(g, "angerC", "Anger: go after anyone who hurts me, in any mode", s.getBooleanOr("anger", true), y, v -> set(b, "anger", v));
+        y = toggle(g, "angerC", "Fight back: go after anyone who hurts me, in any mode", s.getBooleanOr("anger", true), y, v -> set(b, "anger", v));
         y = heading(g, "PvP skill", y);
         String[][] skills = {{"EASY", "Easy"}, {"NORMAL", "Normal"}, {"PRO", "Pro"}};
         int sw = (cw - 8 - 6) / 3;
@@ -923,6 +929,8 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     }
 
     private int settings(GuiGraphicsExtractor g, int y) {
+        y = heading(g, "Controls", y);
+        y = note(g, "Open or close this menu: " + BotManagerClient.OPEN_KEY.getTranslatedKeyMessage().getString() + ". Hold for the command wheel: " + BotManagerClient.WHEEL_KEY.getTranslatedKeyMessage().getString() + ". Change both in Options > Controls > Player Bot Manager.", y);
         y = appearance(g, y);
         BotConfig c = ClientState.config;
         y = heading(g, "Limits and defaults", y);

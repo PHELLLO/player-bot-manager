@@ -11,7 +11,7 @@ A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, giv
    - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
    - Mac: `~/Library/Application Support/minecraft/mods`
    - Linux: `~/.minecraft/mods`
-5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.7.0.jar`.
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.7.1.jar`.
 6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
 
 ## Command wheel

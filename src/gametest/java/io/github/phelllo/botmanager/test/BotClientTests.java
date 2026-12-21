@@ -288,6 +288,9 @@ public class BotClientTests implements FabricClientGameTest {
             click(ctx, "deleteAll");
             check(world.getServer().computeOnServer(sv -> count(sv)) == 0, "second click on Delete all deletes the bots");
 
+            ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.HOME));
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("16-welcome-empty-home");
             // ---- 1.3: NULL mode, by clicking, with a real totem pop
             world.getServer().runOnServer(sv -> {
                 ServerPlayer p = sv.getPlayerList().getPlayers().get(0);
