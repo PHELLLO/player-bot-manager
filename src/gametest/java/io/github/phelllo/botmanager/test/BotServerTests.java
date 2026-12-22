@@ -503,6 +503,7 @@ public class BotServerTests {
         floor(h);
         for (int z = 0; z < 8; z++) h.setBlock(4, 2, z, Blocks.OAK_FENCE);
         h.setBlock(4, 2, 7, Blocks.AIR);
+        h.setBlock(4, 2, 6, Blocks.AIR);
         ServerPlayer p = owner(h);
         Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 1.5));
         p.teleportTo(at.x, at.y, at.z);
