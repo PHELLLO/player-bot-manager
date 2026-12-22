@@ -319,6 +319,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         button(g, "spawn", "+  Spawn bot", cx + cw - 170, y, 96, 22, Ui.PURPLE, () -> ClientState.send("spawn", null, null, null));
         danger(g, "deleteAll", "Delete all", cx + cw - 70, y, 62, 22, () -> ClientState.send("deleteAll", null, null, null));
         y += 28;
+        y = toggle(g, "prefNoRespawn", "No bot respawn at all (dead bots are gone)", ClientState.noRespawn, y, v -> ClientState.send("pref", null, "noRespawn", String.valueOf(v)));
         ClientState.ticked.retainAll(ClientState.bots.stream().map(b -> b.getStringOr("id", "")).collect(java.util.stream.Collectors.toSet()));
         int ticked = ClientState.ticked.size();
         g.text(font, ticked == 0 ? "Tick boxes, then order:" : ticked + " ticked, order them:", cx + 2, y + 6, ticked == 0 ? Ui.DIM : Ui.TEXT, false);
@@ -673,6 +674,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y += 26;
         g.text(font, enemies == 0 ? "No enemies hunting you right now" : "Enemies hunting you: " + enemies, cx + 2, y, enemies == 0 ? Ui.DIM : Ui.RED_HOVER, false);
         y += 14;
+        y = toggle(g, "prefPvpNoRespawn", "No respawn for enemies", ClientState.pvpNoRespawn, y, v -> ClientState.send("pref", null, "pvpNoRespawn", String.valueOf(v)));
         if (pvpPage == 0) {
             y = slider(g, "pvpNullCount", "NULL soldiers", pvpNullCount, 1, 35, "%.0f", Ui.PURPLE, y, v -> pvpNullCount = (int) Math.round(v));
             button(g, "pvpNull", "Spawn NULL to fight me", cx, y, half, 22, Ui.RED, () -> ClientState.send("pvpNull", null, null, String.valueOf(pvpNullCount)));
@@ -728,6 +730,9 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         button(g, "nullLead", "Lead (follow + attack)", cx, y, half, 20, 0xFF7F1D1D, () -> ClientState.send("nullLead", null, null, null));
         button(g, "nullHold", "Hold (ring + defend)", cx + half + 4, y, half, 20, 0xFF1E3A5F, () -> ClientState.send("nullHold", null, null, null));
         y += 26;
+        button(g, "nullClear", "Remove all NULL", cx, y, half, 20, Ui.FIELD_HOVER, () -> ClientState.send("nullClear", null, null, null));
+        y += 24;
+        y = toggle(g, "prefNullNoRespawn", "No respawn for NULL team", ClientState.nullNoRespawn, y, v -> ClientState.send("pref", null, "nullNoRespawn", String.valueOf(v)));
         g.text(font, alive == 0 ? "No NULL soldiers out right now" : "NULL soldiers alive: " + alive + " / 35", cx + 2, y + 2, alive == 0 ? Ui.DIM : Ui.TEXT, false);
         y += 16;
         y = heading(g, "How it works", y);

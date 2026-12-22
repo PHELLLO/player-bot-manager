@@ -108,6 +108,17 @@ public final class BotActions {
                 try { n = Integer.parseInt(value.strip()); } catch (NumberFormatException ignored) { }
                 return io.github.phelllo.botmanager.world.NullMode.spawn(player, n, true);
             }
+            case "pref" -> {
+                String k = in.getStringOr("key", "");
+                if (!java.util.Set.of("noRespawn", "nullNoRespawn", "pvpNoRespawn").contains(k)) return "Unknown setting";
+                data.prefs(player.getUUID()).tag.putBoolean(k, Boolean.parseBoolean(value));
+                return "";
+            }
+            case "nullClear" -> {
+                var mine = io.github.phelllo.botmanager.world.NullMode.soldiers(server, player.getUUID());
+                for (var r : new java.util.ArrayList<>(mine)) BotManager.delete(player, r);
+                return mine.isEmpty() ? "No NULL soldiers to remove" : "Removed " + mine.size() + " NULL soldiers";
+            }
             case "pvpClear" -> {
                 int n = io.github.phelllo.botmanager.world.NullMode.clearEnemies(server, player.getUUID());
                 return n == 0 ? "No PvP enemies to remove" : "Removed " + n + " PvP enemies";
@@ -454,6 +465,9 @@ public final class BotActions {
         out.put("fighters", fighters);
         var prefs = data.prefs(player.getUUID());
         out.putString("formation", prefs.formation());
+        out.putBoolean("noRespawn", prefs.tag.getBooleanOr("noRespawn", false));
+        out.putBoolean("nullNoRespawn", prefs.tag.getBooleanOr("nullNoRespawn", true));
+        out.putBoolean("pvpNoRespawn", prefs.tag.getBooleanOr("pvpNoRespawn", true));
         out.put("players", prefs.players().copy());
         return out;
     }

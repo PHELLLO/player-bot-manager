@@ -1350,6 +1350,44 @@ public class BotServerTests {
     }
 
     @GameTest(maxTicks = 300)
+    public void noRespawnButtonRemovesDeadBots(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        BotRecord r = b.record();
+        act(p, null, "pref", "true", "noRespawn");
+        h.runAfterDelay(5, () -> b.kill(h.getLevel()));
+        h.runAfterDelay(60, () -> {
+            check(h, !io.github.phelllo.botmanager.world.BotManager.ownedBy(h.getLevel().getServer(), p.getUUID()).contains(r), "bot should be gone for good");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 400)
+    public void nullRespawnsWhenButtonTurnedOff(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        var server = h.getLevel().getServer();
+        act(p, null, "pref", "false", "nullNoRespawn");
+        act(p, null, "nullSpawn", "");
+        BotRecord r = io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).get(0);
+        r.entity.kill(h.getLevel());
+        h.succeedWhen(() -> check(h, r.deaths == 1 && !r.dead && r.entity != null && r.entity.isAlive(), "NULL soldier did not respawn"));
+    }
+
+    @GameTest(maxTicks = 300)
+    public void removeAllNullButton(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        var server = h.getLevel().getServer();
+        act(p, null, "nullSpawn", "");
+        check(h, !io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).isEmpty(), "no army");
+        act(p, null, "nullClear", "");
+        check(h, io.github.phelllo.botmanager.world.NullMode.soldiers(server, p.getUUID()).isEmpty(), "army not removed");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
     public void nullSoldierStaysDeadWhenKilled(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);

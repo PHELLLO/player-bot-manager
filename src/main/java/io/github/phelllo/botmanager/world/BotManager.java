@@ -200,7 +200,7 @@ public final class BotManager {
         for (BotRecord r : data.bots.values()) {
             if (r.entity != null && r.entity.isRemoved()) r.entity = null;
             if (r.dead) {
-                if (r.settings.bool("respawn") && --r.respawnTicks <= 0) respawn(server, r);
+                if ((r.settings.bool("respawn") || r.settings.bool("null") || r.settings.bool("pvpEnemy")) && --r.respawnTicks <= 0) respawn(server, r);
                 continue;
             }
             if (ticks % 10 != 0) continue;
@@ -266,15 +266,20 @@ public final class BotManager {
         if (r.entity != bot) return;
         r.deaths++;
         tell(r, r.settings.name() + " died");
-        if (r.settings.bool("null") || r.settings.bool("pvpEnemy")) {
-            // NULL soldiers do not come back: they drop everything and are gone.
-            NullMode.scatter(bot, (ServerLevel) bot.level());
+        boolean isNull = r.settings.bool("null"), isPvp = r.settings.bool("pvpEnemy");
+        var prefs = data(bot.level().getServer()).prefs(r.owner).tag;
+        boolean permanent = isPvp ? prefs.getBooleanOr("pvpNoRespawn", true)
+                : isNull ? prefs.getBooleanOr("nullNoRespawn", true) : prefs.getBooleanOr("noRespawn", false);
+        if (permanent) {
+            // No-respawn bots drop everything and are gone for good.
+            if (isNull || isPvp) NullMode.scatter(bot, (ServerLevel) bot.level());
+            else bot.dropEverything((ServerLevel) bot.level());
             r.entity = null;
             data(bot.level().getServer()).bots.remove(r.id);
             data(bot.level().getServer()).setDirty();
             return;
         }
-        if (!r.settings.bool("keepItems")) bot.dropEverything((ServerLevel) bot.level());
+        if (!r.settings.bool("keepItems") && !isNull && !isPvp) bot.dropEverything((ServerLevel) bot.level());
         bot.captureInto(r);
         for (String k : List.of("Health", "DeathTime", "HurtTime", "active_effects", "Fire", "fall_distance", "Motion", "sleeping_pos", "Air")) r.entityData.remove(k);
         r.dead = true;

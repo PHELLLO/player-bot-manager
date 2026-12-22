@@ -22,10 +22,14 @@ public final class ClientState {
 
     public static final java.util.Set<String> ticked = new java.util.LinkedHashSet<>();
     public static String formation = "NONE";
+    public static boolean noRespawn, nullNoRespawn = true, pvpNoRespawn = true;
     public static net.minecraft.nbt.CompoundTag players = new net.minecraft.nbt.CompoundTag();
 
     public static void accept(CompoundTag data) {
         formation = data.getStringOr("formation", "NONE");
+        noRespawn = data.getBooleanOr("noRespawn", false);
+        nullNoRespawn = data.getBooleanOr("nullNoRespawn", true);
+        pvpNoRespawn = data.getBooleanOr("pvpNoRespawn", true);
         players = data.getCompoundOrEmpty("players");
         bots = compounds(data.getListOrEmpty("bots"));
         teams = compounds(data.getListOrEmpty("teams"));
