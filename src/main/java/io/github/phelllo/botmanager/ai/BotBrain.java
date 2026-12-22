@@ -427,7 +427,7 @@ public final class BotBrain {
             status = "Digging to " + target.getName().getString();
             stuckTicks = 0;
             return;
-        } else if (!ranged && d < 3.6 && r.settings.str("skill").equals("PRO")) {
+        } else if (!ranged && d < 3.6 && !r.settings.str("skill").equals("EASY")) {
             // Circle the opponent instead of standing still.
             bot.getNavigation().stop();
             float side = (bot.tickCount / 25 + bot.getId()) % 2 == 0 ? 0.55f : -0.55f;

@@ -115,7 +115,7 @@ public final class BotCombat {
     private void melee(ServerLevel level, LivingEntity target, boolean canSee) {
         double dist = bot.distanceTo(target);
         String skill = bot.record().settings.str("skill");
-        boolean pro = skill.equals("PRO"), easy = skill.equals("EASY");
+        boolean pro = !skill.equals("EASY"), easy = skill.equals("EASY");
         boolean shield = !easy && BotGear.isShield(bot.getOffhandItem());
         boolean inRange = canSee && bot.isWithinMeleeAttackRange(target);
         // Pro bots jump first and swing on the way down, which is a critical hit.
@@ -208,13 +208,19 @@ public final class BotCombat {
             weapon.hurtAndBreak(1, bot, EquipmentSlot.MAINHAND);
             cooldown = 8;
         }
-        double dx = target.getX() - bot.getX();
-        double dz = target.getZ() - bot.getZ();
+        // Lead the target: aim where it will be when the projectile arrives.
+        Vec3 tv = target.getDeltaMovement();
+        double lead = Math.min(25, bot.distanceTo(target) / velocity);
+        boolean easyAim = bot.record().settings.str("skill").equals("EASY");
+        double k = easyAim ? 0 : 1;
+        double dx = target.getX() + tv.x * lead * k - bot.getX();
+        double dz = target.getZ() + tv.z * lead * k - bot.getZ();
         double dy = target.getY(0.4) - projectile.getY();
         // Aim above the target by roughly the amount gravity will pull the projectile down.
         double flight = Math.sqrt(dx * dx + dz * dz) / velocity;
+        float spread = easyAim ? 6f : bot.record().settings.str("skill").equals("PRO") ? 0.6f : 1.6f;
         double arc = 0.5 * 0.05 * flight * flight * 1.15;
-        Projectile.spawnProjectileUsingShoot(projectile, level, weapon, dx, dy + arc, dz, velocity, 2f);
+        Projectile.spawnProjectileUsingShoot(projectile, level, weapon, dx, dy + arc, dz, velocity, spread);
         bot.playSound(weapon.is(Items.TRIDENT) ? SoundEvents.TRIDENT_THROW.value() : SoundEvents.ARROW_SHOOT, 1f, 1f);
     }
 }
