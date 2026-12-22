@@ -125,8 +125,6 @@ public final class BotBrain {
             bot.setPathfindingMalus(PathType.DAMAGING_IN_NEIGHBOR, 16);
             bot.getNavigation().setCanFloat(true);
             if (bot.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation g) g.setCanOpenDoors(true);
-            bot.setPathfindingMalus(PathType.DANGER_CACTUS, -1);
-            bot.setPathfindingMalus(PathType.DANGER_OTHER, 8);
         }
         r.aliveTicks++;
         if (pearlCooldown > 0) pearlCooldown--;
