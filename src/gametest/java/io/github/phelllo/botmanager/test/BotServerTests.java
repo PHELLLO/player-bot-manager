@@ -1512,6 +1512,7 @@ public class BotServerTests {
     public void jobWithoutPickaxeMinesNothing(GameTestHelper h) {
         floor(h);
         ServerPlayer p = owner(h);
+        io.github.phelllo.botmanager.preset.PresetManager.SURVIVAL_FOR_TESTS.add(p.getUUID());
         BotEntity b = worker(h, p, ItemStack.EMPTY, "MINE");
         h.setBlock(4, 2, 4, Blocks.IRON_ORE);
         h.runAfterDelay(300, () -> {
@@ -1683,5 +1684,34 @@ public class BotServerTests {
             check(h, open, "the bot should dig into the wall, status " + b.brain.status());
             check(h, b.getX() > h.absoluteVec(new Vec3(4.5, 2, 2)).x - 0.5, "the bot should be through the wall, x=" + b.getX() + ", status " + b.brain.status());
         });
+    }
+
+    @GameTest(maxTicks = 900)
+    public void reachModeDigsToOwnerBehindRock(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        for (int z = 0; z < 8; z++) for (int y = 2; y <= 7; y++) h.setBlock(4, y, z, Blocks.STONE);
+        Vec3 at = h.absoluteVec(new Vec3(6.5, 2, 2.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        b.inventory.setItem(0, new ItemStack(Items.IRON_PICKAXE));
+        b.record().settings.tag.putBoolean("dig", true);
+        b.record().settings.tag.putBoolean("build", false);
+        b.record().settings.tag.putBoolean("reach", true);
+        Vec3 from = h.absoluteVec(new Vec3(1.5, 2, 2.5));
+        b.snapTo(from.x, from.y, from.z);
+        h.succeedWhen(() -> check(h, b.getX() > h.absoluteVec(new Vec3(4.5, 2, 2)).x - 0.5, "did not tunnel to owner, x=" + b.getX() + " " + b.brain.status()));
+    }
+
+    @GameTest(maxTicks = 100)
+    public void enemyCannotBeOpenedLikeAChest(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        io.github.phelllo.botmanager.world.NullMode.spawn(p, 1, true);
+        BotRecord r = BotManager.ownedBy(h.getLevel().getServer(), p.getUUID()).get(0);
+        check(h, r.settings.bool("pvpEnemy"), "setup");
+        check(h, r.entity.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO) != net.minecraft.world.InteractionResult.SUCCESS, "enemy inventory must not open");
+        h.succeed();
     }
 }

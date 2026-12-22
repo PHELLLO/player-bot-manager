@@ -244,6 +244,46 @@ public final class NullMode {
         armor.set(DataComponents.TRIM, new ArmorTrim(m, pattern));
     }
 
+    private static int count(BotEntity b, net.minecraft.world.item.Item item) {
+        int n = 0;
+        for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) if (b.inventory.getItem(i).is(item)) n += b.inventory.getItem(i).getCount();
+        return n;
+    }
+
+    /** One switch for the whole army: tunnel, fly with elytra and pearl to reach the owner wherever they are. */
+    public static String reach(ServerPlayer player, boolean on) {
+        MinecraftServer server = player.level().getServer();
+        List<BotRecord> all = soldiers(server, player.getUUID());
+        if (all.isEmpty()) return "Spawn the NULL army first";
+        for (BotRecord r : all) {
+            r.settings.tag.putBoolean("reach", on);
+            if (!on || r.entity == null) continue;
+            r.settings.tag.putBoolean("dig", true);
+            r.settings.tag.putBoolean("build", true);
+            BotEntity b = r.entity;
+            var reg = b.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            if (count(b, Items.NETHERITE_PICKAXE) == 0) {
+                ItemStack pick = new ItemStack(Items.NETHERITE_PICKAXE);
+                enchant(reg, pick, Enchantments.EFFICIENCY, 5, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+                b.inventory.addItem(pick);
+            }
+            if (count(b, Items.COBBLESTONE) < 64) b.inventory.addItem(new ItemStack(Items.COBBLESTONE, 64));
+            if ("COMMANDER".equals(r.settings.tag.getStringOr("nullRole", "")) && !b.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) {
+                ItemStack rockets = new ItemStack(Items.FIREWORK_ROCKET, 64);
+                rockets.set(DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(3, List.of()));
+                b.inventory.addItem(rockets);
+                ItemStack elytra = new ItemStack(Items.ELYTRA);
+                enchant(reg, elytra, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+                ItemStack oldChest = b.getItemBySlot(EquipmentSlot.CHEST);
+                b.setItemSlot(EquipmentSlot.CHEST, elytra);
+                if (!oldChest.isEmpty()) b.inventory.addItem(oldChest);
+                r.settings.tag.putBoolean("elytra", true);
+            }
+        }
+        BotManager.data(server).setDirty();
+        return on ? "NULL reaches you anywhere: they tunnel, pearl, and the Commander flies" : "NULL reach mode off";
+    }
+
     /** Lead: soldiers follow in a V and fight everything. Hold: they come to you, ring around you and only defend. */
     public static String order(ServerPlayer player, boolean lead) {
         MinecraftServer server = player.level().getServer();

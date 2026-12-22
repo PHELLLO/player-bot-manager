@@ -9,6 +9,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -83,6 +84,15 @@ public final class BotJobs {
             pickTool(state);
             ItemStack tool = bot.getMainHandItem();
             float hardness = state.getDestroySpeed(level, target);
+            if (state.requiresCorrectToolForDrops() && !tool.isCorrectToolForDrops(state) && hardness >= 0) {
+                // A Creative owner gets their bot a free pickaxe, like presets and duplicates do.
+                var op = level.getPlayerByUUID(bot.record().owner);
+                if (op instanceof net.minecraft.server.level.ServerPlayer sp && io.github.phelllo.botmanager.preset.PresetManager.mayCopyItems(sp)) {
+                    bot.inventory.addItem(new ItemStack(Items.DIAMOND_PICKAXE));
+                    pickTool(state);
+                    tool = bot.getMainHandItem();
+                }
+            }
             if (hardness < 0 || (state.requiresCorrectToolForDrops() && !tool.isCorrectToolForDrops(state))) {
                 status = "Job: needs a better tool";
                 skip.add(target);

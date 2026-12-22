@@ -114,6 +114,7 @@ public final class BotActions {
                 data.prefs(player.getUUID()).tag.putBoolean(k, Boolean.parseBoolean(value));
                 return "";
             }
+            case "nullReach" -> { return io.github.phelllo.botmanager.world.NullMode.reach(player, Boolean.parseBoolean(value)); }
             case "nullClear" -> {
                 var mine = io.github.phelllo.botmanager.world.NullMode.soldiers(server, player.getUUID());
                 for (var r : new java.util.ArrayList<>(mine)) BotManager.delete(player, r);

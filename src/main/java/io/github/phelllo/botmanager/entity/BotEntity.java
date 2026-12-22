@@ -242,6 +242,7 @@ public class BotEntity extends PathfinderMob {
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (record != null && record.settings.bool("pvpEnemy")) return InteractionResult.PASS;
         if (level().isClientSide()) return InteractionResult.SUCCESS;
         if (player instanceof ServerPlayer sp && record != null && record.owner.equals(player.getUUID()) && isAlive()) {
             BotMenu.open(sp, this);

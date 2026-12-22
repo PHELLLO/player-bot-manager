@@ -732,6 +732,8 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y += 26;
         button(g, "nullClear", "Remove all NULL", cx, y, half, 20, Ui.FIELD_HOVER, () -> ClientState.send("nullClear", null, null, null));
         y += 24;
+        boolean reachOn = ClientState.bots.stream().anyMatch(b -> b.getCompoundOrEmpty("settings").getBooleanOr("null", false) && b.getCompoundOrEmpty("settings").getBooleanOr("reach", false));
+        y = toggle(g, "nullReach", "Reach me anywhere (tunnel, pearls, elytra)", reachOn, y, v -> ClientState.send("nullReach", null, null, String.valueOf(v)));
         y = toggle(g, "prefNullNoRespawn", "No respawn for NULL team", ClientState.nullNoRespawn, y, v -> ClientState.send("pref", null, "nullNoRespawn", String.valueOf(v)));
         g.text(font, alive == 0 ? "No NULL soldiers out right now" : "NULL soldiers alive: " + alive + " / 35", cx + 2, y + 2, alive == 0 ? Ui.DIM : Ui.TEXT, false);
         y += 16;

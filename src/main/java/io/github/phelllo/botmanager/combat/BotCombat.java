@@ -115,7 +115,7 @@ public final class BotCombat {
     private void melee(ServerLevel level, LivingEntity target, boolean canSee) {
         double dist = bot.distanceTo(target);
         String skill = bot.record().settings.str("skill");
-        boolean pro = !skill.equals("EASY"), easy = skill.equals("EASY");
+        boolean pro = skill.equals("PRO"), easy = skill.equals("EASY");
         boolean shield = !easy && BotGear.isShield(bot.getOffhandItem());
         boolean inRange = canSee && bot.isWithinMeleeAttackRange(target);
         // Pro bots jump first and swing on the way down, which is a critical hit.

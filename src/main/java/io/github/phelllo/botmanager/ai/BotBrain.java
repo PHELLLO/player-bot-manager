@@ -205,6 +205,7 @@ public final class BotBrain {
                     status = "Waiting for owner";
                     halt();
                 } else {
+                    if (r.settings.bool("reach") && !eating && reach(level, owner)) break;
                     // Over a gap or up to a ledge: build the way there. Not while the owner is in the air.
                     if (owner.onGround() && builder.tick(level, owner, behavior.equals("COME") ? 2.5 : r.settings.num("followDist"))) {
                         status = "Building to you";
@@ -297,8 +298,10 @@ public final class BotBrain {
         else if (!want && raised) bot.stopUsingItem();
     }
 
-    private boolean throwPearl(ServerLevel level) {
-        if (pearlCooldown > 0 || bot.viewers > 0 || bot.isPassenger() || Math.abs(target.getY() - bot.getY()) > 3 || !bot.getSensing().hasLineOfSight(target)) return false;
+    private boolean throwPearl(ServerLevel level) { return throwPearl(level, target, 3); }
+
+    private boolean throwPearl(ServerLevel level, LivingEntity target, double maxDy) {
+        if (pearlCooldown > 0 || bot.viewers > 0 || bot.isPassenger() || Math.abs(target.getY() - bot.getY()) > maxDy || !bot.getSensing().hasLineOfSight(target)) return false;
         for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) {
             ItemStack s = bot.inventory.getItem(i);
             if (!s.is(Items.ENDER_PEARL)) continue;
@@ -312,6 +315,38 @@ public final class BotBrain {
             Projectile.spawnProjectileUsingShoot(pearl, level, one, dx, dy + 0.5 * 0.03 * flight * flight * 1.1, dz, velocity, 0.5f);
             bot.playSound(SoundEvents.ENDER_PEARL_THROW, 1f, 1f);
             pearlCooldown = 120;
+            return true;
+        }
+        return false;
+    }
+
+    private boolean unreachable;
+    private int reachCheck;
+
+    /** "Reach me anywhere": when the owner cannot be walked to, fly, pearl or tunnel instead. */
+    private boolean reach(ServerLevel level, ServerPlayer owner) {
+        if (bot.isPassenger() || bot.viewers > 0) return false;
+        if (--reachCheck <= 0) {
+            reachCheck = 20;
+            var path = bot.getNavigation().createPath(owner, 1);
+            unreachable = path == null || !path.canReach();
+        }
+        double d = bot.distanceTo(owner), dy = owner.getY() - bot.getY();
+        boolean needs = unreachable || dy > 8;
+        if (elytra.active() || (needs && d > 14)) {
+            if (elytra.tick(level, owner) && elytra.active()) {
+                status = "Flying to you";
+                return true;
+            }
+        }
+        if (!needs) return false;
+        if (d > 10 && throwPearl(level, owner, 40)) {
+            status = "Pearling to you";
+            return true;
+        }
+        if (digger.tick(level, owner)) {
+            status = "Digging to you";
+            stuckTicks = 0;
             return true;
         }
         return false;
@@ -427,7 +462,7 @@ public final class BotBrain {
             status = "Digging to " + target.getName().getString();
             stuckTicks = 0;
             return;
-        } else if (!ranged && d < 3.6 && !r.settings.str("skill").equals("EASY")) {
+        } else if (!ranged && d < 3.6 && r.settings.str("skill").equals("PRO")) {
             // Circle the opponent instead of standing still.
             bot.getNavigation().stop();
             float side = (bot.tickCount / 25 + bot.getId()) % 2 == 0 ? 0.55f : -0.55f;
@@ -551,7 +586,7 @@ public final class BotBrain {
         }
         boolean hurt = bot.getHealth() < bot.getMaxHealth() * 0.6f;
         boolean hungry = hunger <= 6;
-        boolean desperate = bot.record().settings.bool("null") && bot.getHealth() < bot.getMaxHealth() * 0.45f;
+        boolean desperate = (bot.record().settings.bool("null") || bot.record().settings.bool("pvpEnemy")) && bot.getHealth() < bot.getMaxHealth() * 0.7f;
         if ((!hurt && !hungry) || (target != null && bot.distanceTo(target) < 4 && !desperate)) {
             cancelEating();
             return;
