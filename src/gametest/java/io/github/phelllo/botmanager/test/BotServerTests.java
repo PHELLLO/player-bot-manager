@@ -1714,4 +1714,15 @@ public class BotServerTests {
         check(h, r.entity.interact(p, net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.phys.Vec3.ZERO) != net.minecraft.world.InteractionResult.SUCCESS, "enemy inventory must not open");
         h.succeed();
     }
+
+    @GameTest(maxTicks = 100)
+    public void everyNullSoldierHasPickaxeAndAxe(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        act(p, null, "nullSpawn", "");
+        for (BotRecord r : io.github.phelllo.botmanager.world.NullMode.soldiers(h.getLevel().getServer(), p.getUUID())) {
+            check(h, count(r.entity, Items.NETHERITE_PICKAXE) == 1 && count(r.entity, Items.NETHERITE_AXE) == 1, r.settings.name() + " lacks pickaxe or axe");
+        }
+        h.succeed();
+    }
 }

@@ -136,6 +136,7 @@ public final class NullMode {
                 st.tag.putInt("color", 0x222222);
                 st.tag.putString("team", teamId);
                 st.tag.putBoolean("null", true);
+                st.tag.putString("weapon", "SWORD");
                 st.tag.putBoolean("president", role.equals("PRESIDENT"));
                 st.tag.putString("nullRole", role);
                 if (hostile) {
@@ -215,13 +216,16 @@ public final class NullMode {
         bot.setItemSlot(EquipmentSlot.OFFHAND, nullShield(bot, reg));
         bot.inventory.setItem(0, new ItemStack(Items.ENDER_PEARL, 16));
         bot.inventory.setItem(1, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 16));
+        ItemStack pick = new ItemStack(Items.NETHERITE_PICKAXE);
+        enchant(reg, pick, Enchantments.EFFICIENCY, 5, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+        bot.inventory.setItem(4, pick);
+        ItemStack axe = new ItemStack(Items.NETHERITE_AXE);
+        enchant(reg, axe, Enchantments.EFFICIENCY, 5, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+        bot.inventory.setItem(7, axe);
         if (hostile) {
             // Raiders can climb with blocks, tunnel with a pickaxe, and the commander flies with an elytra.
             bot.inventory.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
             bot.inventory.setItem(3, new ItemStack(Items.COBBLESTONE, 64));
-            ItemStack pick = new ItemStack(Items.NETHERITE_PICKAXE);
-            enchant(reg, pick, Enchantments.EFFICIENCY, 5, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
-            bot.inventory.setItem(4, pick);
             if (role.equals("COMMANDER")) {
                 ItemStack rockets = new ItemStack(Items.FIREWORK_ROCKET, 64);
                 rockets.set(DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(3, List.of()));
