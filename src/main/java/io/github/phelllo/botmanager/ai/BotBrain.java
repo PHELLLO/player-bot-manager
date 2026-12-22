@@ -124,6 +124,9 @@ public final class BotBrain {
             bot.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 16);
             bot.setPathfindingMalus(PathType.DAMAGING_IN_NEIGHBOR, 16);
             bot.getNavigation().setCanFloat(true);
+            if (bot.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation g) g.setCanOpenDoors(true);
+            bot.setPathfindingMalus(PathType.DANGER_CACTUS, -1);
+            bot.setPathfindingMalus(PathType.DANGER_OTHER, 8);
         }
         r.aliveTicks++;
         if (pearlCooldown > 0) pearlCooldown--;
@@ -280,6 +283,10 @@ public final class BotBrain {
 
     /** Raises the off-hand shield against close enemies and archers, lowering it now and then so the bot can swing. */
     private void guardWithShield(LivingEntity t) {
+        if (!bot.record().settings.bool("shield")) {
+            if (bot.isUsingItem() && bot.getUseItem().is(Items.SHIELD)) bot.stopUsingItem();
+            return;
+        }
         if (!bot.getOffhandItem().is(Items.SHIELD) || bot.viewers > 0) return;
         ItemStack main = bot.getMainHandItem();
         if (main.is(Items.BOW) || main.is(Items.CROSSBOW) || main.is(Items.TRIDENT)) return;
@@ -457,18 +464,53 @@ public final class BotBrain {
             else bot.getNavigation().moveTo(to.x, to.y, to.z, speed);
         }
         sprintJump();
+        stepUp();
         jumpIfStuck();
+    }
+
+    /** Like a player: look one block ahead and hop up a step / ladder before running into it. */
+    private void stepUp() {
+        if (bot.isPassenger() || bot.isInWater() || !bot.getNavigation().isDone() && bot.getNavigation().getPath() == null) return;
+        Vec3 mv = bot.getDeltaMovement();
+        double hx = mv.x, hz = mv.z;
+        double len = Math.sqrt(hx * hx + hz * hz);
+        if (len < 0.01) return;
+        net.minecraft.world.level.Level lv = bot.level();
+        BlockPos feet = BlockPos.containing(bot.getX() + hx / len * 0.9, bot.getY() + 0.1, bot.getZ() + hz / len * 0.9);
+        if (bot.onGround() && !lv.getBlockState(feet).getCollisionShape(lv, feet).isEmpty()
+                && lv.getBlockState(feet.above()).getCollisionShape(lv, feet.above()).isEmpty()
+                && lv.getBlockState(feet.above(2)).getCollisionShape(lv, feet.above(2)).isEmpty()
+                && lv.getBlockState(bot.blockPosition().above(2)).getCollisionShape(lv, bot.blockPosition().above(2)).isEmpty()) {
+            double top = lv.getBlockState(feet).getCollisionShape(lv, feet).max(net.minecraft.core.Direction.Axis.Y) + feet.getY();
+            if (top - bot.getY() > 0.55 && top - bot.getY() <= 1.3) bot.getJumpControl().jump();
+        }
+        if (bot.onClimbable() && bot.getNavigation().getPath() != null) {
+            var path = bot.getNavigation().getPath();
+            if (path.getNextNodePos().getY() > bot.getY() + 0.3) bot.setDeltaMovement(bot.getDeltaMovement().x, 0.2, bot.getDeltaMovement().z);
+        }
+    }
+
+    /** Stuck recovery: step sideways then hop, so the bot slides round fences, corners and pillars. */
+    private void sidestep() {
+        Vec3 f = bot.getLookAngle();
+        double sx = -f.z, sz = f.x;
+        if (stuckCount % 2 == 0) { sx = -sx; sz = -sz; }
+        Vec3 t = bot.position().add(sx * 2.5, 0, sz * 2.5);
+        bot.getNavigation().moveTo(t.x, t.y, t.z, 1.2);
+        bot.getJumpControl().jump();
+        repath = 25;
     }
 
     private void jumpIfStuck() {
         if (bot.horizontalCollision && bot.onGround()) bot.getJumpControl().jump();
-        if (++stuckTicks < 40) return;
+        if (++stuckTicks < 30) return;
         stuckTicks = 0;
         if (bot.position().distanceToSqr(lastPos) < 0.6) {
             stuckCount++;
             bot.getJumpControl().jump();
             bot.getNavigation().stop();
             repath = 0;
+            if (stuckCount <= 2) sidestep();
             String b = bot.record().settings.behavior();
             if (stuckCount >= 3 && (b.equals("FOLLOW") || b.equals("COME")) && target == null && BotConfig.get().allowTeleport) {
                 stuckCount = 0;

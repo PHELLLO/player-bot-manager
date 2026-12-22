@@ -479,6 +479,50 @@ public class BotServerTests {
         h.succeedWhen(() -> check(h, b.position().distanceTo(at) < 3, "stuck behind wall, dist " + b.position().distanceTo(at)));
     }
 
+    @GameTest(maxTicks = 500)
+    public void climbsStairsAndSlabs(GameTestHelper h) {
+        floor(h);
+        h.setBlock(3, 2, 3, Blocks.OAK_SLAB);
+        for (int z = 0; z < 8; z++) {
+            h.setBlock(4, 2, z, Blocks.STONE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.EAST));
+            h.setBlock(5, 2, z, Blocks.STONE);
+            h.setBlock(5, 3, z, Blocks.STONE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.EAST));
+            h.setBlock(6, 2, z, Blocks.STONE);
+            h.setBlock(6, 3, z, Blocks.STONE);
+        }
+        ServerPlayer p = owner(h);
+        Vec3 at = h.absoluteVec(new Vec3(6.5, 4, 3.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        h.succeedWhen(() -> check(h, b.position().distanceTo(at) < 3, "did not climb stairs, dist " + b.position().distanceTo(at)));
+    }
+
+    @GameTest(maxTicks = 500)
+    public void getsAroundFence(GameTestHelper h) {
+        floor(h);
+        for (int z = 0; z < 8; z++) h.setBlock(4, 2, z, Blocks.OAK_FENCE);
+        h.setBlock(4, 2, 7, Blocks.AIR);
+        ServerPlayer p = owner(h);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 1.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        h.succeedWhen(() -> check(h, b.position().distanceTo(at) < 3, "stuck at fence, dist " + b.position().distanceTo(at)));
+    }
+
+    @GameTest(maxTicks = 100)
+    public void shieldToggleRespected(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "AGGRESSIVE");
+        check(h, b.record().settings.bool("shield"), "shield should default on");
+        b.record().settings.set("shield", "false");
+        b.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+        check(h, !b.record().settings.bool("shield"), "toggle not stored");
+        h.succeed();
+    }
+
     @GameTest(maxTicks = 400)
     public void jumpsUpOneBlock(GameTestHelper h) {
         floor(h);

@@ -533,6 +533,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y += 14;
         y = toggle(g, "followMe", "Follow me", behavior.equals("FOLLOW"), y, v -> ClientState.send(v ? "follow" : "idle", id, null, null));
         y = toggle(g, "build", "Bridge and build up with blocks", s.getBooleanOr("build", true), y, v -> set(b, "build", v));
+        y = toggle(g, "shield", "Raise shield when in danger", s.getBooleanOr("shield", true), y, v -> set(b, "shield", v));
         y = note(g, "Put blocks like cobblestone in the bot's inventory. With Follow me on it builds its way to you, with it off it builds its way to enemies.", y);
         y = heading(g, "Commands", y);
         String[][] commands = {

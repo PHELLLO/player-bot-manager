@@ -25,6 +25,7 @@ public final class BotSettings {
         if (!tag.contains("human")) tag.putBoolean("human", true);
         // Added in 1.2.
         if (!tag.contains("build")) tag.putBoolean("build", true);
+        if (!tag.contains("shield")) tag.putBoolean("shield", true);
         if (!tag.contains("skill")) tag.putString("skill", "NORMAL");
     }
 
@@ -86,7 +87,7 @@ public final class BotSettings {
                 }
                 case "color" -> tag.putInt(key, Integer.parseInt(value) & 0xFFFFFF);
                 case "slim", "nametag", "glow", "highlight", "particles", "anger", "autoArmor", "autoPickup", "respawn",
-                     "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                     "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build", "shield" -> tag.putBoolean(key, Boolean.parseBoolean(value));
                 case "job" -> { if (!io.github.phelllo.botmanager.ai.BotJobs.JOBS.contains(value)) return false; tag.putString(key, value); }
                 case "jobRadius" -> tag.putDouble(key, clamp(value, 3, 24));
                 case "skill" -> { if (!Set.of("EASY", "NORMAL", "PRO").contains(value)) return false; tag.putString(key, value); }
