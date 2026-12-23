@@ -53,7 +53,7 @@ public final class Mind {
 
     // natural behavior
     private Vec3 lookPoint;
-    private int lookLeft, glanceLeft;
+    private int lookLeft, glanceLeft, lastLookKind;
     private long nextHop;
     private Vec3 anchor, lastOwnerPos = Vec3.ZERO;
     private BlockPos exploreTarget;
@@ -329,9 +329,19 @@ public final class Mind {
         Vec3 eye = bot.getEyePosition();
         lookPoint = null;
         float roll = rnd.nextFloat();
-        if (aw.nearest != null && aw.nearestDist < 24 && roll < 0.3f + p.alertness() * 0.5f) lookPoint = aw.nearest.getEyePosition();
-        else if (owner != null && owner.level() == bot.level() && bot.distanceToSqr(owner) < 256 && roll < 0.45f + p.sociability() * 0.4f) lookPoint = owner.getEyePosition();
-        else if (!aw.interesting.isEmpty() && roll < 0.5f + p.curiosity() * 0.4f) lookPoint = aw.interesting.get(rnd.nextInt(aw.interesting.size())).getEyePosition();
+        int kind = 0; // 0 = a random glance, 1 = danger, 2 = owner, 3 = something interesting
+        if (aw.nearest != null && aw.nearestDist < 24 && roll < 0.3f + p.alertness() * 0.5f) kind = 1;
+        else if (owner != null && owner.level() == bot.level() && bot.distanceToSqr(owner) < 256 && roll < 0.45f + p.sociability() * 0.4f) kind = 2;
+        else if (!aw.interesting.isEmpty() && roll < 0.5f + p.curiosity() * 0.4f) kind = 3;
+        // People do not stare at the same thing twice in a row: alternate with a look somewhere else.
+        if (kind != 0 && kind == lastLookKind && kind != 1) kind = 0;
+        lastLookKind = kind;
+        switch (kind) {
+            case 1 -> lookPoint = aw.nearest.getEyePosition();
+            case 2 -> lookPoint = owner.getEyePosition();
+            case 3 -> lookPoint = aw.interesting.get(rnd.nextInt(aw.interesting.size())).getEyePosition();
+            default -> { }
+        }
         if (lookPoint == null) {
             double yaw = Math.toRadians(bot.getYRot() + (rnd.nextDouble() - 0.5) * 150);
             double pitch = Math.toRadians(-10 + rnd.nextDouble() * 25);
