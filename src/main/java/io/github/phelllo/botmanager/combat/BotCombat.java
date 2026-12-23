@@ -218,7 +218,7 @@ public final class BotCombat {
         double dy = target.getY(0.4) - projectile.getY();
         // Aim above the target by roughly the amount gravity will pull the projectile down.
         double flight = Math.sqrt(dx * dx + dz * dz) / velocity;
-        float spread = easyAim ? 6f : bot.record().settings.str("skill").equals("PRO") ? 0.6f : 1.6f;
+        float spread = (easyAim ? 6f : bot.record().settings.str("skill").equals("PRO") ? 0.6f : 1.6f) * (1 - 0.35f * bot.brain.mind().experience());
         double arc = 0.5 * 0.05 * flight * flight * 1.15;
         Projectile.spawnProjectileUsingShoot(projectile, level, weapon, dx, dy + arc, dz, velocity, spread);
         bot.playSound(weapon.is(Items.TRIDENT) ? SoundEvents.TRIDENT_THROW.value() : SoundEvents.ARROW_SHOOT, 1f, 1f);

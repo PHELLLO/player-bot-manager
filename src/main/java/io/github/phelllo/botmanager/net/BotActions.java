@@ -434,7 +434,9 @@ public final class BotActions {
         for (BotRecord r : BotManager.ownedBy(server, player.getUUID())) {
             CompoundTag b = new CompoundTag();
             b.putString("id", r.id.toString());
-            b.put("settings", r.settings.tag.copy());
+            var synced = r.settings.tag.copy();
+            synced.remove("mem");
+            b.put("settings", synced);
             BotEntity e = r.entity;
             b.putInt("entity", e != null && e.level() == player.level() ? e.getId() : -1);
             b.putBoolean("dead", r.dead);
@@ -443,6 +445,14 @@ public final class BotActions {
             b.putFloat("health", r.dead ? 0 : e != null ? e.getHealth() : r.entityData.getFloatOr("Health", (float) max));
             b.putFloat("maxHealth", e != null ? e.getMaxHealth() : (float) max);
             b.putString("status", r.dead ? "Dead" : e != null ? e.brain.status() : "Unloaded");
+            if (e != null) {
+                b.putString("personality", e.brain.mind().summary());
+                b.putString("experience", e.brain.mind().experienceLabel());
+                b.putString("intent", e.brain.mind().intent().label);
+                b.putInt("memDangers", e.brain.mind().memory().dangerCount());
+                b.putInt("memFoes", e.brain.mind().memory().foeTypes());
+                b.putInt("memPlaces", e.brain.mind().memory().visitedCount());
+            }
             b.putInt("hunger", e != null ? e.brain.hunger : r.entityData.getIntOr("BotHunger", 20));
             b.putInt("patrolPoints", r.patrol.size());
             BlockPos g = r.guard;

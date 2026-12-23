@@ -532,6 +532,24 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         String behavior = s.getStringOr("behavior", "");
         g.text(font, "Now: " + b.getStringOr("status", ""), cx + 3, y + 2, Ui.GREEN, false);
         y += 14;
+        if (!b.getStringOr("personality", "").isEmpty()) {
+            g.text(font, b.getStringOr("personality", ""), cx + 3, y + 1, Ui.TEXT, false);
+            y += 12;
+            g.text(font, b.getStringOr("experience", "") + "  |  " + b.getStringOr("intent", "") + "  |  remembers "
+                    + b.getIntOr("memFoes", 0) + " mob types, " + b.getIntOr("memDangers", 0) + " danger spots, " + b.getIntOr("memPlaces", 0) + " places",
+                    cx + 3, y + 1, Ui.DIM, false);
+            y += 14;
+        }
+        y = heading(g, "Natural behavior", y);
+        String[][] naturals = {{"OFF", "Off"}, {"CALM", "Calm"}, {"LIVELY", "Lively"}};
+        int nw = (cw - 8 - 6) / 3;
+        for (int i = 0; i < 3; i++) {
+            String[] k = naturals[i];
+            String cur = s.getStringOr("natural", "CALM");
+            button(g, "natural:" + k[0], k[1], cx + i * (nw + 3), y, nw, 20, k[0].equals(cur) ? Ui.PURPLE : Ui.FIELD_HOVER, () -> set(b, "natural", k[0]));
+        }
+        y += 25;
+        y = note(g, "Calm: looks around, notices you, keeps a loose distance. Lively: also wanders around when idle, hops and fidgets. Off: robotic like before.", y);
         y = toggle(g, "followMe", "Follow me", behavior.equals("FOLLOW"), y, v -> ClientState.send(v ? "follow" : "idle", id, null, null));
         y = toggle(g, "build", "Bridge and build up with blocks", s.getBooleanOr("build", true), y, v -> set(b, "build", v));
         y = toggle(g, "shield", "Raise shield when in danger", s.getBooleanOr("shield", true), y, v -> set(b, "shield", v));

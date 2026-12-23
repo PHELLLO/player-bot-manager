@@ -32,6 +32,13 @@ public final class BotRecord {
 
     /** The entity currently representing this bot, or null while unloaded or dead. */
     public transient BotEntity entity;
+    private transient io.github.phelllo.botmanager.ai.mind.BotMemory memory;
+
+    /** What this bot has learned. Kept with the record, so it survives restarts and respawns. */
+    public io.github.phelllo.botmanager.ai.mind.BotMemory memory() {
+        if (memory == null) memory = io.github.phelllo.botmanager.ai.mind.BotMemory.read(settings.tag);
+        return memory;
+    }
 
     public BotRecord(UUID id, UUID owner, BotSettings settings) {
         this.id = id;
@@ -48,6 +55,7 @@ public final class BotRecord {
         CompoundTag t = new CompoundTag();
         t.putString("id", id.toString());
         t.putString("owner", owner.toString());
+        if (memory != null) memory.write(settings.tag);
         t.put("settings", settings.tag.copy());
         t.putString("dimension", dimension);
         t.putDouble("x", x);

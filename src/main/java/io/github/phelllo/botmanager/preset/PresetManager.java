@@ -35,7 +35,9 @@ public final class PresetManager {
     public static CompoundTag fromRecord(BotRecord r, String teamName) {
         r.capture();
         CompoundTag t = new CompoundTag();
-        t.put("settings", r.settings.tag.copy());
+        var st = r.settings.tag.copy();
+        st.remove("mem");
+        t.put("settings", st);
         t.put("entity", r.entityData.copy());
         t.putString("teamName", teamName);
         return t;

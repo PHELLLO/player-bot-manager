@@ -181,6 +181,12 @@ public class BotClientTests implements FabricClientGameTest {
             // ---- formation buttons
             ctx.runOnClient(mc -> BotManagerScreen.openTab(BotManagerScreen.Tab.AI));
             ctx.waitTicks(10);
+            click(ctx, "natural:LIVELY");
+            check(world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.str("natural").equals("LIVELY")), "Natural behavior button sets Lively");
+            ctx.waitTicks(15);
+            ctx.takeScreenshot("ai-personality");
+            click(ctx, "natural:CALM");
+            check(world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.str("natural").equals("CALM")), "Natural behavior button sets Calm");
             ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(165));
             ctx.waitTicks(15);
             click(ctx, "formation:V");

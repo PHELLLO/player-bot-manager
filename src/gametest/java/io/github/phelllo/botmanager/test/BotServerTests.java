@@ -1725,4 +1725,252 @@ public class BotServerTests {
         }
         h.succeed();
     }
+
+    // ---------- 1.11 intelligence layer
+    private Mob mob(GameTestHelper h, net.minecraft.world.entity.EntityType<? extends Mob> type, double x, double z) {
+        return h.spawnWithNoFreeWill(type, new BlockPos((int) x, 2, (int) z));
+    }
+
+    @GameTest(maxTicks = 40)
+    public void personalitiesAreStableAndDifferent(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 8; i++) {
+            BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+            var a = b.brain.mind().personality();
+            check(h, a.equals(b.brain.mind().personality()), "personality changed between calls");
+            check(h, a.equals(io.github.phelllo.botmanager.ai.mind.Personality.of(b.record().id)), "personality is not derived from the record id");
+            for (float v : new float[]{a.bravery(), a.aggression(), a.curiosity(), a.sociability(), a.carefulness(), a.alertness()})
+                check(h, v >= 0.1f && v <= 0.95f, "trait out of range " + v);
+            seen.add(a.bravery() + ":" + a.curiosity());
+        }
+        check(h, seen.size() >= 6, "bots should differ from each other, got " + seen.size() + " different");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 40)
+    public void memoryIsSavedAndLoaded(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        var mem = b.record().memory();
+        java.util.UUID villain = java.util.UUID.randomUUID();
+        mem.addDanger(new BlockPos(10, 64, 10), "lava", 2f);
+        mem.addDanger(new BlockPos(11, 64, 11), "lava", 1f);
+        mem.foe("creeper").hurt += 14;
+        mem.foe("zombie").kills += 5;
+        mem.addGrudge(villain, 6f);
+        mem.markVisited(new BlockPos(100, 64, 100));
+        CompoundTag tag = new CompoundTag();
+        mem.write(tag);
+        var back = io.github.phelllo.botmanager.ai.mind.BotMemory.read(tag);
+        check(h, back.dangerCount() == 1 && back.dangerNear(new Vec3(10, 64, 10), 5, "lava") >= 3f, "nearby dangers should merge and survive saving");
+        check(h, back.threatFactor("creeper") > 1.2f && back.threatFactor("zombie") < 1f, "foe experience lost");
+        check(h, back.grudge(villain) == 6f, "grudge lost");
+        check(h, back.wasVisited(new BlockPos(101, 64, 99)) && !back.wasVisited(new BlockPos(400, 64, 400)), "visited cells lost");
+        // And it goes through the real record save/load too.
+        BotRecord loaded = BotRecord.load(b.record().save());
+        check(h, loaded.memory().dangerCount() == 1, "memory must survive BotRecord save and load");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 120)
+    public void botLearnsFromDamage(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        Mob zombie = mob(h, EntityTypes.ZOMBIE, 5, 5);
+        h.runAfterDelay(5, () -> b.hurtServer(h.getLevel(), h.getLevel().damageSources().mobAttack(zombie), 4f));
+        h.runAfterDelay(40, () -> b.hurtServer(h.getLevel(), h.getLevel().damageSources().fall(), 3f));
+        h.runAfterDelay(90, () -> {
+            var mem = b.record().memory();
+            check(h, mem.peekFoe("zombie") != null && mem.peekFoe("zombie").hurt >= 3.9f, "bot did not remember the zombie that hurt it");
+            check(h, mem.dangerNear(b.position(), 3, "fall") > 0, "bot did not remember where it took fall damage");
+            check(h, mem.threatFactor("zombie") > 1f, "a mob that hurt it should now count as more dangerous");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 120)
+    public void botRemembersWhereItDied(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        BotRecord r = b.record();
+        h.runAfterDelay(5, () -> b.kill(h.getLevel()));
+        h.runAfterDelay(30, () -> {
+            check(h, r.memory().dangerCount() >= 1, "death spot not remembered");
+            check(h, r.memory().dangerNear(new Vec3(r.x, r.y, r.z), 8, "death") >= 3f, "death spot should be a strong memory");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 160)
+    public void awarenessJudgesThreat(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "AGGRESSIVE");
+        b.record().settings.set("anger", "true");
+        for (int i = 0; i < 6; i++) mob(h, EntityTypes.ZOMBIE, 3 + i % 4, 3 + i / 2);
+        mob(h, EntityTypes.CREEPER, 2, 3);
+        h.succeedWhen(() -> {
+            var aw = b.brain.mind().aw;
+            check(h, aw.hostiles.size() >= 6, "bot sees only " + aw.hostiles.size() + " enemies");
+            check(h, aw.creeperNear, "bot did not notice the creeper");
+            check(h, aw.ratio > 1f, "six zombies and a creeper should look dangerous, ratio " + aw.ratio);
+            check(h, b.brain.mind().style() == io.github.phelllo.botmanager.ai.mind.Mind.Style.GUARDED || b.brain.mind().guarded() || b.brain.mind().aw.ratio > 1f, "should not stay careless");
+        });
+    }
+
+    @GameTest(maxTicks = 100)
+    public void urgentEnemyWinsOverFarOne(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "AGGRESSIVE");
+        b.record().settings.set("range", "12");
+        Mob far = mob(h, EntityTypes.ZOMBIE, 7, 1);
+        Mob creeper = mob(h, EntityTypes.CREEPER, 3, 2);
+        h.runAfterDelay(30, () -> {
+            var pick = b.brain.mind().prioritize(far);
+            check(h, pick == creeper, "a creeper next to the bot should come first, got " + pick);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 60)
+    public void botDoesNotChaseFarFromOwner(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "FOLLOW", "AGGRESSIVE");
+        Mob near = mob(h, EntityTypes.ZOMBIE, 5, 5);
+        var level = h.getLevel();
+        Mob far = EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        Vec3 at = p.position().add(80, 0, 0);
+        far.setPos(at.x, at.y, at.z);
+        far.setNoAi(true);
+        level.addFreshEntity(far);
+        var mind = b.brain.mind();
+        check(h, mind.allowChase(near, p, false, "FOLLOW"), "a mob next to the owner should be fought");
+        check(h, !mind.allowChase(far, p, false, "FOLLOW"), "a mob 80 blocks from the owner should not be chased");
+        check(h, mind.allowChase(far, p, true, "FOLLOW"), "an explicit attack order always counts");
+        far.discard();
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void botNoticesEnemyBeforeReacting(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "AGGRESSIVE");
+        mob(h, EntityTypes.ZOMBIE, 4, 4);
+        boolean[] seen = {false};
+        h.onEachTick(() -> {
+            if (b.brain.mind().reacting() && b.brain.target() != null) seen[0] = true;
+        });
+        h.runAfterDelay(120, () -> {
+            check(h, seen[0], "bot should spend a few ticks noticing a new enemy");
+            check(h, b.brain.target() != null, "but it should engage afterwards");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 60)
+    public void experienceMakesBotsFasterAndSteadier(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        var mind = b.brain.mind();
+        int rookie = 0, elite = 0;
+        for (int i = 0; i < 40; i++) rookie += mind.reactionTicks();
+        check(h, mind.experienceLabel().equals("Rookie"), "new bots are rookies");
+        b.record().kills = 200;
+        check(h, mind.experienceLabel().equals("Elite"), "200 kills should be elite");
+        for (int i = 0; i < 40; i++) elite += mind.reactionTicks();
+        check(h, elite < rookie, "elite bots must react faster: " + elite + " vs " + rookie);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 60)
+    public void repeatedStuckSpotsAreLearned(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        var mind = b.brain.mind();
+        check(h, !mind.stuckBefore(), "no history yet");
+        mind.onStuck();
+        mind.onStuck();
+        check(h, mind.stuckBefore(), "after getting stuck twice here the bot should react sooner next time");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
+    public void calmBotsLookAroundWithoutWandering(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        Vec3 start = b.position();
+        float[] turned = {0};
+        float[] last = {b.getYHeadRot()};
+        h.onEachTick(() -> {
+            turned[0] += Math.abs(net.minecraft.util.Mth.wrapDegrees(b.getYHeadRot() - last[0]));
+            last[0] = b.getYHeadRot();
+        });
+        h.runAfterDelay(250, () -> {
+            check(h, turned[0] > 40, "a bot standing around should look about, turned only " + turned[0]);
+            check(h, b.position().distanceTo(start) < 1.5, "calm bots do not wander");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 700)
+    public void livelyIdleBotsExploreAndRememberPlaces(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        b.record().settings.set("natural", "LIVELY");
+        Vec3 start = b.position();
+        double[] far = {0};
+        h.onEachTick(() -> far[0] = Math.max(far[0], b.position().distanceTo(start)));
+        h.runAfterDelay(650, () -> {
+            check(h, far[0] > 2.5, "a lively idle bot should wander, moved only " + far[0]);
+            check(h, b.record().memory().visitedCount() >= 1, "it should remember the places it visited");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void offModeKeepsOldRoboticBehaviour(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        b.record().settings.set("natural", "OFF");
+        Vec3 start = b.position();
+        h.runAfterDelay(200, () -> {
+            check(h, b.position().distanceTo(start) < 1.0, "OFF must not move idle bots");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void manyBotsStayCheap(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        java.util.List<BotEntity> bots = new java.util.ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+            b.setInvulnerable(true);
+            bots.add(b);
+        }
+        int[] before = new int[1];
+        h.runAfterDelay(20, () -> before[0] = io.github.phelllo.botmanager.ai.mind.Mind.SCANS.get());
+        h.runAfterDelay(220, () -> {
+            int scans = io.github.phelllo.botmanager.ai.mind.Mind.SCANS.get() - before[0];
+            // 200 ticks, interval is at least 10 + bots/12, so each bot scans at most ~10 times.
+            check(h, scans <= 100 * 12 + 300, "too many awareness scans: " + scans);
+            check(h, scans >= 100 * 3, "the bots stopped thinking: " + scans);
+            for (BotEntity b : bots) BotManager.delete(p, b.record());
+            h.succeed();
+        });
+    }
 }

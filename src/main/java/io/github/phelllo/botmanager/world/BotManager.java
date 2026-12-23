@@ -84,7 +84,7 @@ public final class BotManager {
         BotSettings settings = BotSettings.create(uniqueName(data), color);
         if (preset != null) {
             CompoundTag saved = preset.getCompoundOrEmpty("settings");
-            for (String key : saved.keySet()) settings.tag.put(key, saved.get(key).copy());
+            for (String key : saved.keySet()) if (!key.equals("mem")) settings.tag.put(key, saved.get(key).copy());
             settings.tag.putString("team", "");
             String teamName = preset.getStringOr("teamName", "");
             for (BotTeam team : data.teams.values())
@@ -265,6 +265,7 @@ public final class BotManager {
         BotRecord r = bot.record();
         if (r.entity != bot) return;
         r.deaths++;
+        bot.brain.mind().onDeath();
         tell(r, r.settings.name() + " died");
         boolean isNull = r.settings.bool("null"), isPvp = r.settings.bool("pvpEnemy");
         var prefs = data(bot.level().getServer()).prefs(r.owner).tag;
@@ -397,6 +398,7 @@ public final class BotManager {
     public static void onKill(Entity killer, LivingEntity victim) {
         if (killer instanceof BotEntity bot && bot.record() != null) {
             bot.record().kills++;
+            bot.brain.mind().onKill(victim);
             if (!(victim instanceof BotEntity)) tell(bot.record(), bot.record().settings.name() + " killed " + victim.getName().getString());
         }
     }

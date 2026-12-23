@@ -62,6 +62,9 @@ public final class BotBrain {
     private final BotJobs jobs;
     private final BotDigger digger;
     private final BotElytra elytra;
+    private final io.github.phelllo.botmanager.ai.mind.Mind mind;
+
+    public io.github.phelllo.botmanager.ai.mind.Mind mind() { return mind; }
 
     public BotBrain(BotEntity bot) {
         this.bot = bot;
@@ -70,6 +73,7 @@ public final class BotBrain {
         this.jobs = new BotJobs(bot);
         this.digger = new BotDigger(bot);
         this.elytra = new BotElytra(bot);
+        this.mind = new io.github.phelllo.botmanager.ai.mind.Mind(bot);
     }
 
     public LivingEntity target() { return target; }
@@ -111,6 +115,7 @@ public final class BotBrain {
     public void onBehaviorChanged() {
         stuckCount = 0;
         repath = 0;
+        mind.resetExplore();
         bot.getNavigation().stop();
         if (bot.isSleeping()) bot.stopSleeping();
     }
@@ -149,6 +154,15 @@ public final class BotBrain {
         if (target != null && !BotTargeting.valid(bot, target)) {
             target = null;
             ordered = null;
+            combat.reset();
+            bot.getNavigation().stop();
+        }
+
+        ServerPlayer ownerNow = owner(level);
+        mind.tick(level, ownerNow, target, behavior);
+        if (target != null && !ordered_ok(ownerNow, behavior)) {
+            mind.ignore(target, 120);
+            target = null;
             combat.reset();
             bot.getNavigation().stop();
         }
@@ -218,9 +232,16 @@ public final class BotBrain {
                         keepFormation(level, owner, formation);
                         break;
                     }
-                    double keep = behavior.equals("COME") ? 2.5 : r.settings.num("followDist");
+                    double keep = behavior.equals("COME") ? 2.5 : mind.keepJitter(r.settings.num("followDist"));
                     double d = bot.distanceTo(owner);
-                    bot.getLookControl().setLookAt(owner, 10, 40);
+                    if (mind.natural().equals("OFF")) bot.getLookControl().setLookAt(owner, 10, 40);
+                    if (d > keep && d < keep + 6 && mind.waitingToReact(owner)) {
+                        status = "Noticing you move";
+                        halt();
+                        mind.natural(owner, false);
+                        break;
+                    }
+                    mind.natural(owner, !bot.getNavigation().isDone());
                     if (d > keep) {
                         boolean sprint = d > keep + 3 || owner.isSprinting();
                         bot.setSprinting(sprint);
@@ -250,18 +271,30 @@ public final class BotBrain {
             case "GUARD" -> {
                 status = "Guarding";
                 if (r.guard != null && bot.position().distanceToSqr(Vec3.atBottomCenterOf(r.guard)) > 4) go(Vec3.atBottomCenterOf(r.guard), 1.1);
-                else halt();
+                else {
+                    halt();
+                    mind.natural(owner(level), false);
+                }
                 trySleep(level);
             }
             case "STAY" -> {
                 status = "Staying";
                 halt();
+                mind.natural(owner(level), false);
                 trySleep(level);
             }
             default -> {
-                status = "Idle";
-                halt();
-                trySleep(level);
+                Vec3 spot = mind.exploreGoal(level, behavior);
+                if (spot != null) {
+                    status = "Exploring";
+                    bot.setSprinting(false);
+                    go(spot, 0.75);
+                } else {
+                    status = mind.natural().equals("LIVELY") ? "Looking around" : "Idle";
+                    halt();
+                    mind.natural(owner(level), false);
+                    trySleep(level);
+                }
             }
         }
     }
@@ -291,7 +324,7 @@ public final class BotBrain {
         if (main.is(Items.BOW) || main.is(Items.CROSSBOW) || main.is(Items.TRIDENT)) return;
         double d = bot.distanceTo(t);
         boolean archer = d < 40 && (t.getMainHandItem().is(Items.BOW) || t.getMainHandItem().is(Items.CROSSBOW)) && t.isUsingItem();
-        boolean threat = d < 5 || archer;
+        boolean threat = d < (bot.brain.mind().guarded() ? 8 : 5) || archer;
         boolean raised = bot.isUsingItem() && bot.getUseItem().is(Items.SHIELD);
         boolean want = threat && (archer || bot.tickCount % 30 < 22);
         if (want && !raised && !bot.isUsingItem()) bot.startUsingItem(InteractionHand.OFF_HAND);
@@ -392,8 +425,9 @@ public final class BotBrain {
     private void crouchLikeOwner(ServerLevel level, BotRecord r) {
         if (bot.isSleeping()) return;
         ServerPlayer owner = owner(level);
-        boolean crouch = r.settings.bool("human") && target == null && owner != null && owner.isShiftKeyDown()
-                && bot.distanceToSqr(owner) < 100 && !r.settings.behavior().equals("SIT");
+        boolean crouch = (r.settings.bool("human") && target == null && owner != null && owner.isShiftKeyDown()
+                && bot.distanceToSqr(owner) < 100 && !r.settings.behavior().equals("SIT"))
+                || (target == null && !eating && mind.edgeCrouch(bot.getNavigation().isDone()));
         if (crouch != (bot.getPose() == Pose.CROUCHING)) {
             bot.setShiftKeyDown(crouch);
             bot.setPose(crouch ? Pose.CROUCHING : Pose.STANDING);
@@ -403,6 +437,11 @@ public final class BotBrain {
     private void sprintJump() {
         if (bot.isSprinting() && bot.onGround() && !bot.isPassenger() && !bot.isInWater() && bot.tickCount % 12 == 0
                 && !bot.getNavigation().isDone() && bot.record().settings.bool("human")) bot.getJumpControl().jump();
+    }
+
+    /** False when the target has led the bot too far from its owner: it gives up the chase instead of running off alone. */
+    private boolean ordered_ok(ServerPlayer owner, String behavior) {
+        return mind.allowChase(target, owner, ordered != null && ordered == target, behavior);
     }
 
     private void acquire(ServerLevel level, BotConfig cfg) {
@@ -417,6 +456,8 @@ public final class BotBrain {
         }
         ordered = null;
         LivingEntity next = BotTargeting.find(bot, level);
+        if (next != null && mind.ignored(next)) next = null;
+        if (next != null && !bot.record().settings.bool("pvpEnemy")) next = mind.prioritize(next);
         if (next == null && target != null) {
             combat.reset();
             bot.getNavigation().stop();
@@ -441,6 +482,14 @@ public final class BotBrain {
             return;
         }
         status = "Fighting " + target.getName().getString();
+        if (mind.reacting() && !eating) {
+            // Noticing the enemy takes a moment, like for a real player.
+            status = "Noticed " + target.getName().getString();
+            bot.getLookControl().setLookAt(target, 30, 30);
+            halt();
+            guardWithShield(target);
+            return;
+        }
         if (!eating && elytra.tick(level, target) && elytra.active()) {
             status = elytra.label() + ": " + target.getName().getString();
             return;
@@ -451,6 +500,10 @@ public final class BotBrain {
         double d = bot.distanceTo(target);
         boolean flying = !target.onGround() && target.getY() - bot.getY() > 2.5;
         if (behavior.equals("STAY") || (ranged && d < (flying ? 40 : 14) && bot.getSensing().hasLineOfSight(target))) {
+            halt();
+        } else if (mind.holdGround(d, ranged, owner(level))) {
+            status = "Holding position";
+            bot.getLookControl().setLookAt(target, 30, 30);
             halt();
         } else if (!ranged && d > (r.settings.bool("null") ? 6 : 8) && d < 40 && throwPearl(level)) {
             halt();
@@ -536,10 +589,11 @@ public final class BotBrain {
 
     private void jumpIfStuck() {
         if (bot.horizontalCollision && bot.onGround()) bot.getJumpControl().jump();
-        if (++stuckTicks < 30) return;
+        if (++stuckTicks < (mind.stuckBefore() ? 15 : 30)) return;
         stuckTicks = 0;
         if (bot.position().distanceToSqr(lastPos) < 0.6) {
             stuckCount++;
+            mind.onStuck();
             bot.getJumpControl().jump();
             bot.getNavigation().stop();
             repath = 0;
@@ -584,7 +638,7 @@ public final class BotBrain {
             cancelEating();
             return;
         }
-        boolean hurt = bot.getHealth() < bot.getMaxHealth() * 0.6f;
+        boolean hurt = bot.getHealth() < bot.getMaxHealth() * mind.eatThreshold();
         boolean hungry = hunger <= 6;
         boolean desperate = (bot.record().settings.bool("null") || bot.record().settings.bool("pvpEnemy")) && bot.getHealth() < bot.getMaxHealth() * 0.7f;
         if ((!hurt && !hungry) || (target != null && bot.distanceTo(target) < 4 && !desperate)) {

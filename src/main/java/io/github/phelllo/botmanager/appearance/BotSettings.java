@@ -61,6 +61,7 @@ public final class BotSettings {
         s.tag.putBoolean("loot", false);
         s.tag.putBoolean("smartFood", true);
         s.tag.putBoolean("sleep", false);
+        s.tag.putString("natural", "CALM");
         s.tag.putString("team", "");
         return s;
     }
@@ -88,6 +89,7 @@ public final class BotSettings {
                 case "color" -> tag.putInt(key, Integer.parseInt(value) & 0xFFFFFF);
                 case "slim", "nametag", "glow", "highlight", "particles", "anger", "autoArmor", "autoPickup", "respawn",
                      "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build", "shield" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                case "natural" -> { if (!Set.of("OFF", "CALM", "LIVELY").contains(value)) return false; tag.putString(key, value); }
                 case "job" -> { if (!io.github.phelllo.botmanager.ai.BotJobs.JOBS.contains(value)) return false; tag.putString(key, value); }
                 case "jobRadius" -> tag.putDouble(key, clamp(value, 3, 24));
                 case "skill" -> { if (!Set.of("EASY", "NORMAL", "PRO").contains(value)) return false; tag.putString(key, value); }
