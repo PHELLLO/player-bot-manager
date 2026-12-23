@@ -11,7 +11,7 @@ A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, giv
    - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
    - Mac: `~/Library/Application Support/minecraft/mods`
    - Linux: `~/.minecraft/mods`
-5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.10.1.jar`.
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.11.0.jar`.
 6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
 
 ## Command wheel
@@ -148,3 +148,16 @@ New in 1.2 (tested): bridging a gap to the owner, bridging to an enemy with Foll
 ## Build it yourself
 
 Needs JDK 25: `./gradlew build`. The jar appears in `build/libs/`.
+
+
+## Bot mind (1.11.0)
+
+Every bot has its own character and decides how to carry out your commands.
+
+- **Personality**: derived from the bot's id (bravery, aggression, curiosity, sociability, carefulness, alertness). It gives an archetype: Warrior, Scout, Guardian, Tactician or Companion. Shown in the AI tab.
+- **Awareness**: every few ticks (less often with many bots) a bot scans its surroundings: enemies, creepers, archers, allies, drops, ledges, whether its owner is under attack. The scan interval grows with the number of loaded bots.
+- **Decisions**: a threat ratio (enemy danger against the bot's health, armor, shield and allies, modified by bravery) picks a fighting style: Pressure, Standard, Guarded (shield up earlier, lets enemies come to it next to its owner) or Finish. Urgent enemies (a creeper next to it, an archer shooting) override a distant target. Bots do not chase a lone mob far away from their owner.
+- **Reaction time**: a short moment of noticing before engaging, shorter for alert, experienced and Pro bots.
+- **Memory** (saved with the world): where it was hurt or died, where it got stuck, which mob types hurt it or lost to it, players who attacked it, areas it explored. Bots act sooner at spots where they got stuck, treat mobs that hurt them as more dangerous, and are warier near where they died.
+- **Experience**: Rookie, Regular, Veteran, Elite from kills and time alive. Experienced bots react faster and shoot straighter.
+- **Natural behavior** (AI tab, per bot): Off = like before. Calm (default) = looks around at you, enemies and animals, notices when you start moving, keeps a loosely varying follow distance, crouches at ledges. Lively = also wanders around when idle, preferring unseen places and avoiding remembered dangers, hops and fidgets.

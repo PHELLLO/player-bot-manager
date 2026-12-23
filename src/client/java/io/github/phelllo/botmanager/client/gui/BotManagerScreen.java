@@ -535,8 +535,8 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         if (!b.getStringOr("personality", "").isEmpty()) {
             g.text(font, b.getStringOr("personality", ""), cx + 3, y + 1, Ui.TEXT, false);
             y += 12;
-            g.text(font, b.getStringOr("experience", "") + "  |  " + b.getStringOr("intent", "") + "  |  remembers "
-                    + b.getIntOr("memFoes", 0) + " mob types, " + b.getIntOr("memDangers", 0) + " danger spots, " + b.getIntOr("memPlaces", 0) + " places",
+            g.text(font, b.getStringOr("experience", "") + "  |  " + b.getStringOr("intent", "") + "  |  knows "
+                    + b.getIntOr("memFoes", 0) + " mobs, " + b.getIntOr("memDangers", 0) + " dangers, " + b.getIntOr("memPlaces", 0) + " places",
                     cx + 3, y + 1, Ui.DIM, false);
             y += 14;
         }
