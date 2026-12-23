@@ -1959,7 +1959,8 @@ public class BotServerTests {
         java.util.List<BotEntity> bots = new java.util.ArrayList<>();
         for (int i = 0; i < 100; i++) {
             BotEntity b = bot(h, p, "IDLE", "PASSIVE");
-            b.setInvulnerable(true);
+            Vec3 spot = h.absoluteVec(new Vec3(0.5 + i % 8, 2, 0.5 + (i / 8) % 8));
+            b.snapTo(spot.x, spot.y, spot.z);
             bots.add(b);
         }
         int[] before = new int[1];
