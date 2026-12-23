@@ -1798,10 +1798,14 @@ public class BotServerTests {
         ServerPlayer p = owner(h);
         BotEntity b = bot(h, p, "STAY", "PASSIVE");
         BotRecord r = b.record();
-        h.runAfterDelay(5, () -> b.kill(h.getLevel()));
+        Vec3[] where = new Vec3[1];
+        h.runAfterDelay(5, () -> {
+            where[0] = b.position();
+            b.kill(h.getLevel());
+        });
         h.runAfterDelay(30, () -> {
             check(h, r.memory().dangerCount() >= 1, "death spot not remembered");
-            check(h, r.memory().dangerNear(new Vec3(r.x, r.y, r.z), 8, "death") >= 3f, "death spot should be a strong memory");
+            check(h, r.memory().dangerNear(where[0], 3, "death") >= 3f, "death spot should be a strong memory");
             h.succeed();
         });
     }

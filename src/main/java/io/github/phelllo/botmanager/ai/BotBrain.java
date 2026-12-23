@@ -484,7 +484,7 @@ public final class BotBrain {
         status = "Fighting " + target.getName().getString();
         if (mind.reacting() && !eating) {
             // Noticing the enemy takes a moment, like for a real player.
-            status = "Noticed " + target.getName().getString();
+            status = "Fighting " + target.getName().getString() + " (noticing it)";
             bot.getLookControl().setLookAt(target, 30, 30);
             halt();
             guardWithShield(target);
@@ -502,7 +502,7 @@ public final class BotBrain {
         if (behavior.equals("STAY") || (ranged && d < (flying ? 40 : 14) && bot.getSensing().hasLineOfSight(target))) {
             halt();
         } else if (mind.holdGround(d, ranged, owner(level))) {
-            status = "Holding position";
+            status = "Fighting " + target.getName().getString() + " (holding position)";
             bot.getLookControl().setLookAt(target, 30, 30);
             halt();
         } else if (!ranged && d > (r.settings.bool("null") ? 6 : 8) && d < 40 && throwPearl(level)) {
