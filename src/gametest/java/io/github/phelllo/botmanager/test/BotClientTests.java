@@ -212,6 +212,7 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.waitTicks(10);
             ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(360));
             ctx.waitTicks(15);
+            ctx.takeScreenshot("ai-commands-scrolled");
             click(ctx, "formation:V");
             check(world.getServer().computeOnServer(sv -> prefs(sv).formation().equals("V")), "Formation button selects V");
             ctx.runOnClient(mc -> mc.gui.setScreen(null));
