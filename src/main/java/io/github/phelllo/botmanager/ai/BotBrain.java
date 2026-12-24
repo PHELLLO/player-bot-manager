@@ -219,15 +219,21 @@ public final class BotBrain {
                     status = "Waiting for owner";
                     halt();
                 } else {
-                    // Standing still far from the owner for about three seconds also counts as stuck.
+                    // Far from the owner and not getting any closer for a few seconds also counts as stuck.
                     if (stuckHelpOn() && !stuckMode && bot.tickCount % 20 == 0) {
-                        boolean far = bot.distanceTo(owner) > r.settings.num("followDist") + 2.5;
-                        farStill = far && bot.position().distanceToSqr(farPos) < 0.25 ? farStill + 1 : 0;
-                        farPos = bot.position();
-                        if (farStill >= 3) {
+                        double dist = bot.distanceTo(owner);
+                        if (dist <= r.settings.num("followDist") + 2.5) {
+                            farStill = 0;
+                            bestDist = dist;
+                        } else if (dist < bestDist - 1.0) {
+                            bestDist = dist;
+                            farStill = 0;
+                        } else farStill++;
+                        if (farStill >= 4) {
                             stuckMode = true;
                             stuckSince = bot.tickCount;
                             farStill = 0;
+                            bestDist = 1e9;
                             stuckKit(level);
                         }
                     }
@@ -373,7 +379,7 @@ public final class BotBrain {
     private boolean unreachable;
     private boolean stuckMode;
     private int farStill;
-    private Vec3 farPos = Vec3.ZERO;
+    private double bestDist = 1e9;
     private long stuckSince;
 
     private boolean stuckHelpOn() { return bot.record().settings.tag.getBooleanOr("stuckHelp", false); }
