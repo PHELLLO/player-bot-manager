@@ -567,6 +567,9 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         y = toggle(g, "b_circle", "Circle the enemy (Pro skill)", s.getBooleanOr("circle", true), y, v -> set(b, "circle", v));
         y = toggle(g, "b_crits", "Jump for critical hits (Pro skill)", s.getBooleanOr("crits", true), y, v -> set(b, "crits", v));
         y = toggle(g, "b_aimAhead", "Aim arrows ahead of moving targets", s.getBooleanOr("aimAhead", true), y, v -> set(b, "aimAhead", v));
+        y = toggle(g, "b_sprintHop", "Occasionally hop while running", s.getBooleanOr("sprintHop", true), y, v -> set(b, "sprintHop", v));
+        y = toggle(g, "b_assistOwner", "Help with what I am fighting", s.getBooleanOr("assistOwner", true), y, v -> set(b, "assistOwner", v));
+        y = slider(g, "b_walkSpeed", "Walking pace when close to me", s.getDoubleOr("walkSpeed", 70), 30, 100, "%.0f%%", Ui.PURPLE, y, v -> set(b, "walkSpeed", fmt(v)));
         y = toggle(g, "b_autoStep", "Hop up steps and sidestep when stuck", s.getBooleanOr("autoStep", true), y, v -> set(b, "autoStep", v));
         y += 4;
         int pw2 = (cw - 8 - 4) / 2;

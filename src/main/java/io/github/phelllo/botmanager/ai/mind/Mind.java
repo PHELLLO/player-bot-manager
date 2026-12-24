@@ -102,7 +102,10 @@ public final class Mind {
 
     // ---- main tick ---------------------------------------------------------------------------
 
+    private ServerPlayer lastOwner;
+
     public void tick(ServerLevel level, ServerPlayer owner, LivingEntity target, String behavior) {
+        lastOwner = owner;
         float h = bot.getHealth();
         if (lastHealth >= 0 && h < lastHealth - 0.01f && bot.hurtTime > 0) onHurt(bot.getLastDamageSource(), lastHealth - h, owner);
         lastHealth = h;
@@ -289,6 +292,11 @@ public final class Mind {
         String type = Awareness.typeOf(e);
         float u = Awareness.baseThreat(type, d) * memory().threatFactor(type);
         u += (float) Math.max(0, 8 - d) * 0.4f;
+        // Teamwork: help with whatever the owner is fighting, and go after whatever hurt the owner.
+        if (lastOwner != null && flag("assistOwner")) {
+            if (e == lastOwner.getLastHurtMob() && lastOwner.tickCount - lastOwner.getLastHurtMobTimestamp() < 100) u += 3f;
+            if (e == lastOwner.getLastHurtByMob() && lastOwner.tickCount - lastOwner.getLastHurtByMobTimestamp() < 100) u += 4f;
+        }
         if (d < 2.5) u += 2.5f;
         if (e.getHealth() < e.getMaxHealth() * 0.3f && d < 6) u += 1f;
         return u;

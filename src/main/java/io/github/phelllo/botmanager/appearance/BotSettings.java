@@ -14,10 +14,11 @@ public final class BotSettings {
 
     /** Brain switches: all on by default, so bots behave as before until the player changes something. */
     public static final java.util.List<String> BRAIN_FLAGS = java.util.List.of("traitsAuto", "mindSmart", "prioritize", "holdGround", "chaseLeash",
-            "learn", "lookAround", "followJitter", "reactToMove", "edgeCrouch", "idleHops", "circle", "crits", "aimAhead", "autoStep");
+            "learn", "lookAround", "followJitter", "reactToMove", "edgeCrouch", "idleHops", "circle", "crits", "aimAhead", "autoStep",
+            "sprintHop", "assistOwner");
     public static final java.util.List<String> TRAITS = java.util.List.of("tBravery", "tAggression", "tCuriosity", "tSociability", "tCarefulness", "tAlertness");
     /** Brain numbers with their defaults. 0 means "automatic" for leash, eatAt and wanderRadius. */
-    public static final java.util.Map<String, Double> BRAIN_NUMS = java.util.Map.of("leash", 0.0, "reaction", 100.0, "eatAt", 0.0, "wanderRadius", 0.0);
+    public static final java.util.Map<String, Double> BRAIN_NUMS = java.util.Map.of("leash", 0.0, "reaction", 100.0, "eatAt", 0.0, "wanderRadius", 0.0, "walkSpeed", 70.0);
     public static final Set<String> FIGHT_STYLES = Set.of("AUTO", "PRESSURE", "STANDARD", "GUARDED");
 
     public final CompoundTag tag;
@@ -125,11 +126,12 @@ public final class BotSettings {
                 case "slim", "nametag", "glow", "highlight", "particles", "anger", "autoArmor", "autoPickup", "respawn",
                      "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build", "shield",
                      "stuckHelp", "traitsAuto", "mindSmart", "prioritize", "holdGround", "chaseLeash", "learn", "lookAround", "followJitter",
-                     "reactToMove", "edgeCrouch", "idleHops", "circle", "crits", "aimAhead", "autoStep" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                     "reactToMove", "edgeCrouch", "idleHops", "circle", "crits", "aimAhead", "autoStep", "sprintHop", "assistOwner" -> tag.putBoolean(key, Boolean.parseBoolean(value));
                 case "tBravery", "tAggression", "tCuriosity", "tSociability", "tCarefulness", "tAlertness" -> tag.putDouble(key, clamp(value, 0, 100));
                 case "leash" -> tag.putDouble(key, clamp(value, 0, 80));
                 case "reaction" -> tag.putDouble(key, clamp(value, 0, 300));
                 case "eatAt" -> tag.putDouble(key, clamp(value, 0, 95));
+                case "walkSpeed" -> tag.putDouble(key, clamp(value, 30, 100));
                 case "wanderRadius" -> tag.putDouble(key, clamp(value, 0, 40));
                 case "fightStyle" -> { if (!FIGHT_STYLES.contains(value)) return false; tag.putString(key, value); }
                 case "natural" -> { if (!Set.of("OFF", "CALM", "LIVELY").contains(value)) return false; tag.putString(key, value); }

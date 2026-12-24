@@ -221,7 +221,7 @@ public final class BotBrain {
                 } else {
                     // Standing still far from the owner for about three seconds also counts as stuck.
                     if (stuckHelpOn() && !stuckMode && bot.tickCount % 20 == 0) {
-                        boolean far = bot.distanceTo(owner) > r.settings.num("followDist") + 4;
+                        boolean far = bot.distanceTo(owner) > r.settings.num("followDist") + 2.5;
                         farStill = far && bot.position().distanceToSqr(farPos) < 0.25 ? farStill + 1 : 0;
                         farPos = bot.position();
                         if (farStill >= 3) {
@@ -255,11 +255,15 @@ public final class BotBrain {
                         break;
                     }
                     mind.natural(owner, !bot.getNavigation().isDone());
-                    if (d > keep) {
-                        boolean sprint = d > keep + 3 || owner.isSprinting();
+                    boolean walking = !bot.getNavigation().isDone();
+                    // Like a player: start walking when the owner is a little away, stop when close, and only run when far or when the owner runs.
+                    if (d > keep + (walking ? 0 : 0.8)) {
+                        boolean sprint = bot.isSprinting() ? (d > keep + 2 || (owner.isSprinting() && d > keep + 1)) : (d > keep + 5 || (owner.isSprinting() && d > keep + 2));
                         bot.setSprinting(sprint);
+                        double walk = Math.clamp(r.settings.tag.getDoubleOr("walkSpeed", 70) / 100.0, 0.3, 1.0);
+                        double pace = sprint ? 1.2 : (d > keep + 4 ? Math.min(1.0, walk + 0.15) : walk);
                         status = behavior.equals("COME") ? "Coming" : "Following";
-                        go(owner.position(), sprint ? 1.35 : 1.0);
+                        go(owner.position(), pace);
                     } else {
                         halt();
                         status = "Following";
@@ -467,9 +471,15 @@ public final class BotBrain {
         }
     }
 
+    private long nextSprintHop;
+
+    /** An occasional hop while running, like a player. Not constant bunny-hopping. */
     private void sprintJump() {
-        if (bot.isSprinting() && bot.onGround() && !bot.isPassenger() && !bot.isInWater() && bot.tickCount % 12 == 0
-                && !bot.getNavigation().isDone() && bot.record().settings.bool("human")) bot.getJumpControl().jump();
+        if (bot.isSprinting() && bot.onGround() && !bot.isPassenger() && !bot.isInWater() && bot.tickCount >= nextSprintHop
+                && !bot.getNavigation().isDone() && bot.record().settings.bool("human") && bot.record().settings.tag.getBooleanOr("sprintHop", true)) {
+            bot.getJumpControl().jump();
+            nextSprintHop = bot.tickCount + 40 + bot.getRandom().nextInt(100);
+        }
     }
 
     /** False when the target has led the bot too far from its owner: it gives up the chase instead of running off alone. */
@@ -576,9 +586,14 @@ public final class BotBrain {
         stuckTicks = 0;
     }
 
+    private Vec3 lastGoal;
+
     private void go(Vec3 to, double speed) {
-        if (--repath <= 0 || bot.getNavigation().isDone()) {
-            repath = 10;
+        if (repath > 0) repath--;
+        boolean goalMoved = lastGoal == null || to.distanceToSqr(lastGoal) > 2.25;
+        if (bot.getNavigation().isDone() || (repath <= 0 && goalMoved)) {
+            repath = 12;
+            lastGoal = to;
             if (bot.getVehicle() instanceof Mob m) m.getNavigation().moveTo(to.x, to.y, to.z, speed * 1.2);
             else bot.getNavigation().moveTo(to.x, to.y, to.z, speed);
         }

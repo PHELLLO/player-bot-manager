@@ -2095,7 +2095,7 @@ public class BotServerTests {
         float[] turned = {0};
         float[] last = {b.getYHeadRot()};
         h.onEachTick(() -> {
-            turned[0] += Math.abs(net.minecraft.util.Mth.wrapDegrees(b.getYHeadRot() - last[0]));
+            if (b.tickCount > 40) turned[0] += Math.abs(net.minecraft.util.Mth.wrapDegrees(b.getYHeadRot() - last[0]));
             last[0] = b.getYHeadRot();
         });
         h.runAfterDelay(250, () -> {
