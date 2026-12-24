@@ -2128,7 +2128,7 @@ public class BotServerTests {
         floor(h);
         ServerPlayer p = owner(h);
         for (int z = 0; z < 8; z++) for (int y = 2; y <= 7; y++) h.setBlock(4, y, z, Blocks.STONE);
-        Vec3 at = h.absoluteVec(new Vec3(6.5, 2, 2.5));
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 2.5));
         p.teleportTo(at.x, at.y, at.z);
         BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
         b.record().settings.set("followDist", "2");
@@ -2147,7 +2147,7 @@ public class BotServerTests {
         floor(h);
         ServerPlayer p = owner(h);
         for (int z = 0; z < 8; z++) for (int y = 2; y <= 7; y++) h.setBlock(4, y, z, Blocks.STONE);
-        Vec3 at = h.absoluteVec(new Vec3(6.5, 2, 2.5));
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 2.5));
         p.teleportTo(at.x, at.y, at.z);
         BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
         b.record().settings.set("followDist", "2");

@@ -222,7 +222,7 @@ public final class BotBrain {
                     // Far from the owner and not getting any closer for a few seconds also counts as stuck.
                     if (stuckHelpOn() && !stuckMode && bot.tickCount % 20 == 0) {
                         double dist = bot.distanceTo(owner);
-                        if (dist <= r.settings.num("followDist") + 2.5) {
+                        if (dist <= r.settings.num("followDist") + 1.2) {
                             farStill = 0;
                             bestDist = dist;
                         } else if (dist < bestDist - 1.0) {
