@@ -2184,4 +2184,67 @@ public class BotServerTests {
             check(h, b.getX() > h.absoluteVec(new Vec3(4.5, 2, 2)).x, "pearl did not carry the bot past the wall, x=" + b.getX() + " " + b.brain.status());
         });
     }
+
+    @GameTest(maxTicks = 200)
+    public void followerWalksWhenCloseAndRunsWhenFar(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity near = bot(h, p, "FOLLOW", "PASSIVE");
+        near.record().settings.set("followDist", "2");
+        Vec3 n0 = h.absoluteVec(new Vec3(1.5, 2, 3.5));
+        near.snapTo(n0.x, n0.y, n0.z);
+        Vec3 at = h.absoluteVec(new Vec3(6.5, 2, 3.5));
+        p.teleportTo(at.x, at.y, at.z);
+        boolean[] sprinted = {false};
+        h.onEachTick(() -> {
+            if (near.distanceTo(p) > 2.5 && near.isSprinting()) sprinted[0] = true;
+        });
+        h.runAfterDelay(120, () -> {
+            check(h, !sprinted[0], "a follower 5 blocks away should walk, not sprint");
+            check(h, near.distanceTo(p) < 3.5, "but it must still arrive, dist " + near.distanceTo(p));
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 200)
+    public void followerRunsWhenFarBehind(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity far = bot(h, p, "FOLLOW", "PASSIVE");
+        far.record().settings.set("followDist", "2");
+        Vec3 f0 = h.absoluteVec(new Vec3(0.5, 2, 0.5));
+        far.snapTo(f0.x, f0.y, f0.z);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 7.5));
+        p.teleportTo(at.x, at.y, at.z);
+        boolean[] sprinted = {false};
+        h.onEachTick(() -> {
+            if (far.isSprinting()) sprinted[0] = true;
+        });
+        h.runAfterDelay(80, () -> {
+            check(h, sprinted[0], "a follower 10 blocks behind should run to catch up");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void runningBotsHopRarelyNotConstantly(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "PATROL", "PASSIVE");
+        // Run back and forth over a long distance and count jumps.
+        Vec3 a = h.absoluteVec(new Vec3(0.5, 2, 0.5)), c = h.absoluteVec(new Vec3(7.5, 2, 7.5));
+        b.snapTo(a.x, a.y, a.z);
+        b.record().patrol.add(net.minecraft.core.BlockPos.containing(c));
+        b.record().patrol.add(net.minecraft.core.BlockPos.containing(a));
+        int[] jumps = {0};
+        boolean[] wasGround = {true};
+        h.onEachTick(() -> {
+            if (wasGround[0] && !b.onGround() && b.getDeltaMovement().y > 0.3) jumps[0]++;
+            wasGround[0] = b.onGround();
+        });
+        h.runAfterDelay(250, () -> {
+            check(h, jumps[0] <= 6, "bot hopped " + jumps[0] + " times in 250 ticks, that is bunny-hopping");
+            h.succeed();
+        });
+    }
 }
