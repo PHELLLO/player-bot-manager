@@ -190,13 +190,13 @@ public class BotClientTests implements FabricClientGameTest {
             click(ctx, "aiPage1");
             ctx.waitTicks(10);
             ctx.takeScreenshot("ai-brain-top");
-            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(300));
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(420));
             ctx.waitTicks(15);
             click(ctx, "b_learn");
             check(world.getServer().computeOnServer(sv -> !named(sv, "Nova").settings.tag.getBooleanOr("learn", true)), "Brain page: the learning switch turns learning off");
             click(ctx, "b_learn");
             check(world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.tag.getBooleanOr("learn", false)), "Brain page: the learning switch turns it back on");
-            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(430));
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(440));
             ctx.waitTicks(15);
             click(ctx, "b_style:GUARDED");
             check(world.getServer().computeOnServer(sv -> named(sv, "Nova").settings.str("fightStyle").equals("GUARDED")), "Brain page: fight style button");

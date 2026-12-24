@@ -2135,10 +2135,11 @@ public class BotServerTests {
         b.record().settings.tag.putBoolean("dig", false);
         b.record().settings.tag.putBoolean("build", false);
         b.record().settings.tag.putBoolean("stuckHelp", true);
+        b.record().settings.tag.putBoolean("teleport", false);
         b.inventory.setItem(0, new ItemStack(Items.IRON_PICKAXE));
         Vec3 from = h.absoluteVec(new Vec3(1.5, 2, 2.5));
         b.snapTo(from.x, from.y, from.z);
-        h.succeedWhen(() -> check(h, b.getX() > h.absoluteVec(new Vec3(4.5, 2, 2)).x - 0.5, "stuck help did not get the bot through, x=" + b.getX() + " " + b.brain.status()));
+        h.succeedWhen(() -> check(h, h.relativeVec(b.position()).x > 4.0, "stuck help did not get the bot through, relative x=" + h.relativeVec(b.position()).x + " " + b.brain.status()));
     }
 
     @GameTest(maxTicks = 900)
@@ -2156,10 +2157,9 @@ public class BotServerTests {
         b.inventory.setItem(0, new ItemStack(Items.IRON_PICKAXE));
         Vec3 from = h.absoluteVec(new Vec3(1.5, 2, 2.5));
         b.snapTo(from.x, from.y, from.z);
-        BotConfig.get().allowTeleport = false;
+        b.record().settings.tag.putBoolean("teleport", false);
         h.runAfterDelay(500, () -> {
-            check(h, b.getX() < h.absoluteVec(new Vec3(4.5, 2, 2)).x - 0.5, "the switch is off, so the bot must not dig through");
-            BotConfig.get().allowTeleport = true;
+            check(h, h.relativeVec(b.position()).x < 4.0, "the switch is off, so the bot must not dig through, relative x=" + h.relativeVec(b.position()).x);
             h.succeed();
         });
     }
@@ -2178,11 +2178,8 @@ public class BotServerTests {
         b.inventory.setItem(0, new ItemStack(Items.ENDER_PEARL, 4));
         Vec3 from = h.absoluteVec(new Vec3(0.5, 2, 2.5));
         b.snapTo(from.x, from.y, from.z);
-        BotConfig.get().allowTeleport = false;
-        h.succeedWhen(() -> {
-            BotConfig.get().allowTeleport = true;
-            check(h, b.getX() > h.absoluteVec(new Vec3(4.5, 2, 2)).x, "pearl did not carry the bot past the wall, x=" + b.getX() + " " + b.brain.status());
-        });
+        b.record().settings.tag.putBoolean("teleport", false);
+        h.succeedWhen(() -> check(h, h.relativeVec(b.position()).x > 4.5, "pearl did not carry the bot past the wall, relative x=" + h.relativeVec(b.position()).x + " " + b.brain.status()));
     }
 
     @GameTest(maxTicks = 200)

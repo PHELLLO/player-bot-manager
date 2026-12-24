@@ -653,7 +653,7 @@ public final class BotBrain {
                 stuckSince = bot.tickCount;
                 if (bot.level() instanceof ServerLevel sl) stuckKit(sl);
             }
-            boolean mayTeleport = !stuckHelpOn() || (stuckMode && bot.tickCount - stuckSince > 200);
+            boolean mayTeleport = !bot.record().settings.tag.getBooleanOr("teleport", true) ? false : !stuckHelpOn() || (stuckMode && bot.tickCount - stuckSince > 200);
             if (stuckCount >= 3 && mayTeleport && (b.equals("FOLLOW") || b.equals("COME")) && target == null && BotConfig.get().allowTeleport) {
                 stuckCount = 0;
                 BotManager.bringToOwner(bot.record());
