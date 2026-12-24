@@ -12,9 +12,11 @@ public record Personality(float bravery, float aggression, float curiosity, floa
 
     public static Personality of(UUID id) {
         Random rnd = new Random(id.getMostSignificantBits() * 31 + id.getLeastSignificantBits());
-        float bravery = trait(rnd), aggression = trait(rnd), curiosity = trait(rnd), sociability = trait(rnd),
-                carefulness = trait(rnd), alertness = trait(rnd);
-        // The archetype is simply the strongest combination of traits.
+        return build(trait(rnd), trait(rnd), trait(rnd), trait(rnd), trait(rnd), trait(rnd));
+    }
+
+    /** Builds a personality from six traits (0..1); the archetype is the strongest combination. */
+    public static Personality build(float bravery, float aggression, float curiosity, float sociability, float carefulness, float alertness) {
         float warrior = bravery + aggression, scout = curiosity + alertness, guardian = sociability + carefulness,
                 tactician = carefulness + alertness - aggression * 0.5f, companion = sociability + curiosity * 0.5f - aggression * 0.3f;
         String name = "Warrior";

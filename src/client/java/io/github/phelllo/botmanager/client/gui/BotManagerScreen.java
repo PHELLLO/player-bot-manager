@@ -44,6 +44,7 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
     private String armed = "";            // id of a destructive button waiting for its confirming click
     private long armedUntil;
     private EditBox search, name, url, teamName, presetName, playerName, fighterName;
+    private static int aiPage = 0;
     private static int pvpPage = 0, pvpNullCount = 35, pvpFighterCount = 1;
     private String boundBot = "";
     private int fileIndex;
@@ -523,6 +524,56 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         return y;
     }
 
+    /** Every part of the bot's thinking as a setting. */
+    private int brain(GuiGraphicsExtractor g, int y, CompoundTag b, CompoundTag s) {
+        y = note(g, "Every part of how this bot thinks is a setting. The defaults are how bots behave out of the box, and presets save these too.", y);
+        y = heading(g, "Personality", y);
+        y = toggle(g, "b_traitsAuto", "Automatic personality (from the bot's id)", s.getBooleanOr("traitsAuto", true), y, v -> set(b, "traitsAuto", v));
+        int[] tr = b.getIntArray("traits").orElse(new int[]{50, 50, 50, 50, 50, 50});
+        String[] names = {"Bravery", "Aggression", "Curiosity", "Sociability", "Carefulness", "Alertness"};
+        String[] keys = {"tBravery", "tAggression", "tCuriosity", "tSociability", "tCarefulness", "tAlertness"};
+        for (int i = 0; i < 6; i++) {
+            String key = keys[i];
+            y = slider(g, "b_" + key, names[i], tr.length > i ? tr[i] : 50, 0, 100, "%.0f", Ui.PURPLE, y, v -> set(b, key, fmt(v)));
+        }
+        y = heading(g, "Decisions", y);
+        y = toggle(g, "b_mindSmart", "Think about the situation (master switch)", s.getBooleanOr("mindSmart", true), y, v -> set(b, "mindSmart", v));
+        y = toggle(g, "b_prioritize", "Switch to the most urgent enemy", s.getBooleanOr("prioritize", true), y, v -> set(b, "prioritize", v));
+        y = toggle(g, "b_holdGround", "Hold position next to me when outnumbered", s.getBooleanOr("holdGround", true), y, v -> set(b, "holdGround", v));
+        y = toggle(g, "b_chaseLeash", "Do not chase enemies far away from me", s.getBooleanOr("chaseLeash", true), y, v -> set(b, "chaseLeash", v));
+        y = toggle(g, "b_learn", "Remember and learn (dangers, mobs, mistakes)", s.getBooleanOr("learn", true), y, v -> set(b, "learn", v));
+        y = toggle(g, "b_shield", "Raise shield when in danger", s.getBooleanOr("shield", true), y, v -> set(b, "shield", v));
+        y = heading(g, "Fighting style", y);
+        String[][] styles = {{"AUTO", "Auto"}, {"PRESSURE", "Pressure"}, {"STANDARD", "Standard"}, {"GUARDED", "Guarded"}};
+        int sw = (cw - 8 - 9) / 4;
+        for (int i = 0; i < 4; i++) {
+            String[] k = styles[i];
+            button(g, "b_style:" + k[0], k[1], cx + i * (sw + 3), y, sw, 20, k[0].equals(s.getStringOr("fightStyle", "AUTO")) ? Ui.PURPLE : Ui.FIELD_HOVER, () -> set(b, "fightStyle", k[0]));
+        }
+        y += 25;
+        y = slider(g, "b_leash", "Chase limit from me (0 = automatic)", s.getDoubleOr("leash", 0), 0, 80, "%.0f blocks", Ui.PURPLE, y, v -> set(b, "leash", fmt(v)));
+        y = slider(g, "b_reaction", "Reaction time (0 = instant)", s.getDoubleOr("reaction", 100), 0, 300, "%.0f%%", Ui.PURPLE, y, v -> set(b, "reaction", fmt(v)));
+        y = slider(g, "b_eatAt", "Eat when health is below (0 = automatic)", s.getDoubleOr("eatAt", 0), 0, 95, "%.0f%%", Ui.PURPLE, y, v -> set(b, "eatAt", fmt(v)));
+        y = heading(g, "Natural behavior", y);
+        y = toggle(g, "b_lookAround", "Look around", s.getBooleanOr("lookAround", true), y, v -> set(b, "lookAround", v));
+        y = toggle(g, "b_followJitter", "Vary follow distance", s.getBooleanOr("followJitter", true), y, v -> set(b, "followJitter", v));
+        y = toggle(g, "b_reactToMove", "Notice when I start moving", s.getBooleanOr("reactToMove", true), y, v -> set(b, "reactToMove", v));
+        y = toggle(g, "b_edgeCrouch", "Crouch at ledges", s.getBooleanOr("edgeCrouch", true), y, v -> set(b, "edgeCrouch", v));
+        y = toggle(g, "b_idleHops", "Hop and fidget when idle (Lively only)", s.getBooleanOr("idleHops", true), y, v -> set(b, "idleHops", v));
+        y = slider(g, "b_wanderRadius", "Wander radius when exploring (0 = automatic)", s.getDoubleOr("wanderRadius", 0), 0, 40, "%.0f blocks", Ui.PURPLE, y, v -> set(b, "wanderRadius", fmt(v)));
+        y = heading(g, "Tactics and movement", y);
+        y = toggle(g, "b_circle", "Circle the enemy (Pro skill)", s.getBooleanOr("circle", true), y, v -> set(b, "circle", v));
+        y = toggle(g, "b_crits", "Jump for critical hits (Pro skill)", s.getBooleanOr("crits", true), y, v -> set(b, "crits", v));
+        y = toggle(g, "b_aimAhead", "Aim arrows ahead of moving targets", s.getBooleanOr("aimAhead", true), y, v -> set(b, "aimAhead", v));
+        y = toggle(g, "b_autoStep", "Hop up steps and sidestep when stuck", s.getBooleanOr("autoStep", true), y, v -> set(b, "autoStep", v));
+        y += 4;
+        int pw2 = (cw - 8 - 4) / 2;
+        String id = b.getStringOr("id", "");
+        button(g, "brainReset", "Reset to defaults", cx, y, pw2, 20, Ui.FIELD_HOVER, () -> ClientState.send("brainReset", id, null, null));
+        button(g, "brainCopyAll", "Copy to all my bots", cx + pw2 + 4, y, pw2, 20, Ui.FIELD_HOVER, () -> ClientState.send("brainCopyAll", id, null, null));
+        return y + 28;
+    }
+
     private int ai(GuiGraphicsExtractor g, int y) {
         CompoundTag b = picker(g, y);
         if (b == null) return y + 40;
@@ -540,6 +591,11 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
                     cx + 3, y + 1, Ui.DIM, false);
             y += 14;
         }
+        int pageW = (cw - 8 - 4) / 2;
+        button(g, "aiPage0", "Commands", cx, y, pageW, 20, aiPage == 0 ? Ui.PURPLE : Ui.FIELD_HOVER, () -> aiPage = 0);
+        button(g, "aiPage1", "Brain settings", cx + pageW + 4, y, pageW, 20, aiPage == 1 ? Ui.PURPLE : Ui.FIELD_HOVER, () -> aiPage = 1);
+        y += 26;
+        if (aiPage == 1) return brain(g, y, b, s);
         y = heading(g, "Natural behavior", y);
         String[][] naturals = {{"OFF", "Off"}, {"CALM", "Calm"}, {"LIVELY", "Lively"}};
         int nw = (cw - 8 - 6) / 3;

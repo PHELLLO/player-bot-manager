@@ -195,8 +195,29 @@ public final class BotActions {
         String name = r.settings.name();
 
         switch (action) {
+            case "brainReset" -> {
+                r.settings.resetBrain();
+                if (bot != null) bot.applySettings();
+                return "Brain settings reset to default";
+            }
+            case "brainCopyAll" -> {
+                int n = 0;
+                for (BotRecord o : BotManager.ownedBy(server, player.getUUID())) {
+                    if (o == r) continue;
+                    r.settings.copyBrainTo(o.settings);
+                    n++;
+                }
+                return "Copied this bot's brain settings to " + n + " other bots";
+            }
             case "set" -> {
                 String key = in.getStringOr("key", "");
+                if (BotSettings.TRAITS.contains(key) && r.settings.bool("traitsAuto")) {
+                    // Editing one trait switches to a custom personality that starts from the automatic one.
+                    var auto = io.github.phelllo.botmanager.ai.mind.Personality.of(r.id);
+                    float[] v = {auto.bravery(), auto.aggression(), auto.curiosity(), auto.sociability(), auto.carefulness(), auto.alertness()};
+                    for (int i = 0; i < 6; i++) r.settings.tag.putDouble(BotSettings.TRAITS.get(i), Math.round(v[i] * 100));
+                    r.settings.tag.putBoolean("traitsAuto", false);
+                }
                 if (!r.settings.set(key, value)) return "Invalid value for " + key;
                 if (bot != null) {
                     bot.applySettings();
@@ -447,6 +468,9 @@ public final class BotActions {
             b.putString("status", r.dead ? "Dead" : e != null ? e.brain.status() : "Unloaded");
             if (e != null) {
                 b.putString("personality", e.brain.mind().summary());
+                var tr = e.brain.mind().personality();
+                b.putIntArray("traits", new int[]{Math.round(tr.bravery() * 100), Math.round(tr.aggression() * 100), Math.round(tr.curiosity() * 100),
+                        Math.round(tr.sociability() * 100), Math.round(tr.carefulness() * 100), Math.round(tr.alertness() * 100)});
                 b.putString("experience", e.brain.mind().experienceLabel());
                 b.putString("intent", e.brain.mind().intent().label);
                 b.putInt("memDangers", e.brain.mind().memory().dangerCount());

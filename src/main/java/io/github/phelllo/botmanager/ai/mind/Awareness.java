@@ -47,7 +47,10 @@ public final class Awareness {
         };
     }
 
-    public void scan(BotEntity bot, ServerLevel level, ServerPlayer owner, BotMemory mem, double range) {
+    private boolean learn = true;
+
+    public void scan(BotEntity bot, ServerLevel level, ServerPlayer owner, BotMemory mem, double range, boolean learn) {
+        this.learn = learn;
         scannedAt = level.getServer().getTickCount();
         hostiles.clear();
         interesting.clear();
@@ -86,7 +89,7 @@ public final class Awareness {
     private void addHostile(BotEntity bot, LivingEntity e, double d, BotMemory mem, double range) {
         hostiles.add(e);
         String type = typeOf(e);
-        float t = baseThreat(type, d) * mem.threatFactor(type) * (float) (0.4 + 0.6 * Math.max(0, 1 - d / range));
+        float t = baseThreat(type, d) * (learn ? mem.threatFactor(type) : 1f) * (float) (0.4 + 0.6 * Math.max(0, 1 - d / range));
         t *= 0.5f + 0.5f * (e.getHealth() / Math.max(1f, e.getMaxHealth()));
         threat += t;
         if (d < nearestDist) {

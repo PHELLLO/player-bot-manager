@@ -1978,4 +1978,148 @@ public class BotServerTests {
             h.succeed();
         });
     }
+
+    // ---------- 1.12 everything is a setting
+    @GameTest(maxTicks = 40)
+    public void brainSettingsHaveDefaultsAndLimits(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        var st = b.record().settings;
+        for (String f : io.github.phelllo.botmanager.appearance.BotSettings.BRAIN_FLAGS) check(h, st.tag.getBooleanOr(f, false), f + " should default to on");
+        check(h, st.num("reaction") == 100 && st.num("leash") == 0 && st.str("fightStyle").equals("AUTO"), "numeric defaults");
+        check(h, !st.set("fightStyle", "NONSENSE"), "bad fight style rejected");
+        st.set("leash", "999");
+        check(h, st.num("leash") == 80, "leash is limited to 80");
+        st.set("reaction", "-5");
+        check(h, st.num("reaction") == 0, "reaction is limited to 0");
+        check(h, !st.set("tBravery", "abc"), "garbage rejected");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 40)
+    public void customPersonalityOverridesAutomatic(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "IDLE", "PASSIVE");
+        var mind = b.brain.mind();
+        var auto = mind.personality();
+        act(p, b.record(), "set", "95", "tBravery");
+        check(h, !b.record().settings.bool("traitsAuto"), "editing a trait switches to a custom personality");
+        var custom = mind.personality();
+        check(h, Math.abs(custom.bravery() - 0.95f) < 0.01f, "bravery not applied: " + custom.bravery());
+        check(h, Math.abs(custom.curiosity() - auto.curiosity()) < 0.02f, "the other traits should start from the automatic ones");
+        act(p, b.record(), "set", "true", "traitsAuto");
+        check(h, Math.abs(mind.personality().bravery() - auto.bravery()) < 0.001f, "turning automatic back on restores the original personality");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void mindSwitchOffDisablesDecisions(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "AGGRESSIVE");
+        act(p, b.record(), "set", "false", "mindSmart");
+        for (int i = 0; i < 6; i++) mob(h, EntityTypes.ZOMBIE, 3 + i % 4, 3 + i / 2);
+        Mob far = mob(h, EntityTypes.ZOMBIE, 7, 1);
+        h.runAfterDelay(80, () -> {
+            var mind = b.brain.mind();
+            check(h, mind.style() == io.github.phelllo.botmanager.ai.mind.Mind.Style.STANDARD, "no style decisions when the mind is off");
+            check(h, !mind.reacting(), "no reaction delay when the mind is off");
+            check(h, mind.prioritize(far) == far, "no target switching when the mind is off");
+            check(h, mind.allowChase(far, p, false, "FOLLOW"), "no leash when the mind is off");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 120)
+    public void learningCanBeSwitchedOff(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        act(p, b.record(), "set", "false", "learn");
+        Mob zombie = mob(h, EntityTypes.ZOMBIE, 5, 5);
+        h.runAfterDelay(5, () -> b.hurtServer(h.getLevel(), h.getLevel().damageSources().mobAttack(zombie), 4f));
+        h.runAfterDelay(30, () -> b.hurtServer(h.getLevel(), h.getLevel().damageSources().fall(), 3f));
+        h.runAfterDelay(70, () -> {
+            var mem = b.record().memory();
+            check(h, mem.peekFoe("zombie") == null && mem.dangerCount() == 0, "with learning off the bot must remember nothing");
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 80)
+    public void brainNumbersAreUsed(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "FOLLOW", "AGGRESSIVE");
+        var mind = b.brain.mind();
+        act(p, b.record(), "set", "0", "reaction");
+        check(h, mind.reactionTicks() == 0, "reaction 0 means instant");
+        act(p, b.record(), "set", "300", "reaction");
+        int slow = 0;
+        for (int i = 0; i < 20; i++) slow += mind.reactionTicks();
+        act(p, b.record(), "set", "100", "reaction");
+        int normal = 0;
+        for (int i = 0; i < 20; i++) normal += mind.reactionTicks();
+        check(h, slow > normal * 2, "300% should be much slower than 100%: " + slow + " vs " + normal);
+        act(p, b.record(), "set", "80", "eatAt");
+        check(h, Math.abs(mind.eatThreshold() - 0.8f) < 0.001f, "eat threshold from setting");
+        act(p, b.record(), "set", "6", "leash");
+        check(h, mind.leash() == 6, "custom leash");
+        Mob nearOwner = mob(h, EntityTypes.ZOMBIE, 7, 7);
+        Vec3 o = p.position();
+        nearOwner.setPos(o.x + 9, o.y, o.z);
+        check(h, !mind.allowChase(nearOwner, p, false, "FOLLOW"), "an enemy 9 blocks from me is beyond a 6 block leash");
+        act(p, b.record(), "set", "false", "chaseLeash");
+        check(h, mind.allowChase(nearOwner, p, false, "FOLLOW"), "leash off allows the chase");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void fightStyleCanBeForced(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "AGGRESSIVE");
+        act(p, b.record(), "set", "GUARDED", "fightStyle");
+        mob(h, EntityTypes.ZOMBIE, 4, 4);
+        h.succeedWhen(() -> check(h, b.brain.mind().style() == io.github.phelllo.botmanager.ai.mind.Mind.Style.GUARDED, "forced style not used: " + b.brain.mind().style()));
+    }
+
+    @GameTest(maxTicks = 300)
+    public void lookAroundSwitchStopsHeadMovement(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity b = bot(h, p, "STAY", "PASSIVE");
+        act(p, b.record(), "set", "false", "lookAround");
+        float[] turned = {0};
+        float[] last = {b.getYHeadRot()};
+        h.onEachTick(() -> {
+            turned[0] += Math.abs(net.minecraft.util.Mth.wrapDegrees(b.getYHeadRot() - last[0]));
+            last[0] = b.getYHeadRot();
+        });
+        h.runAfterDelay(250, () -> {
+            check(h, turned[0] < 15, "with look-around off the head should stay still, turned " + turned[0]);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 60)
+    public void brainCanBeResetAndCopied(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        BotEntity a = bot(h, p, "IDLE", "PASSIVE");
+        BotEntity c = bot(h, p, "IDLE", "PASSIVE");
+        act(p, a.record(), "set", "false", "learn");
+        act(p, a.record(), "set", "40", "leash");
+        act(p, a.record(), "set", "LIVELY", "natural");
+        act(p, a.record(), "set", "90", "tCuriosity");
+        act(p, a.record(), "brainCopyAll", "");
+        var cs = c.record().settings;
+        check(h, !cs.tag.getBooleanOr("learn", true) && cs.num("leash") == 40 && cs.str("natural").equals("LIVELY") && cs.num("tCuriosity") == 90 && !cs.bool("traitsAuto"), "settings were not copied to the other bot");
+        act(p, a.record(), "brainReset", "");
+        var as = a.record().settings;
+        check(h, as.tag.getBooleanOr("learn", false) && as.num("leash") == 0 && as.str("natural").equals("CALM") && as.bool("traitsAuto") && !as.tag.contains("tCuriosity"), "reset did not restore defaults");
+        h.succeed();
+    }
 }

@@ -12,7 +12,37 @@ public final class BotSettings {
     public static final Set<String> WEAPON_PREFS = Set.of("AUTO", "MANUAL", "SWORD", "AXE", "BOW", "CROSSBOW", "TRIDENT");
     public static final Set<String> PICKUP_FILTERS = Set.of("ALL", "GEAR", "FOOD");
 
+    /** Brain switches: all on by default, so bots behave as before until the player changes something. */
+    public static final java.util.List<String> BRAIN_FLAGS = java.util.List.of("traitsAuto", "mindSmart", "prioritize", "holdGround", "chaseLeash",
+            "learn", "lookAround", "followJitter", "reactToMove", "edgeCrouch", "idleHops", "circle", "crits", "aimAhead", "autoStep");
+    public static final java.util.List<String> TRAITS = java.util.List.of("tBravery", "tAggression", "tCuriosity", "tSociability", "tCarefulness", "tAlertness");
+    /** Brain numbers with their defaults. 0 means "automatic" for leash, eatAt and wanderRadius. */
+    public static final java.util.Map<String, Double> BRAIN_NUMS = java.util.Map.of("leash", 0.0, "reaction", 100.0, "eatAt", 0.0, "wanderRadius", 0.0);
+    public static final Set<String> FIGHT_STYLES = Set.of("AUTO", "PRESSURE", "STANDARD", "GUARDED");
+
     public final CompoundTag tag;
+
+    /** Puts every brain setting back to its default (personality becomes automatic again). */
+    public void resetBrain() {
+        for (String f : BRAIN_FLAGS) tag.putBoolean(f, true);
+        for (var e : BRAIN_NUMS.entrySet()) tag.putDouble(e.getKey(), e.getValue());
+        for (String t : TRAITS) tag.remove(t);
+        tag.putString("fightStyle", "AUTO");
+        tag.putString("natural", "CALM");
+        tag.putBoolean("shield", true);
+    }
+
+    /** Copies the brain settings of this bot onto another. */
+    public void copyBrainTo(BotSettings other) {
+        for (String k : BRAIN_FLAGS) other.tag.putBoolean(k, tag.getBooleanOr(k, true));
+        for (String k : BRAIN_NUMS.keySet()) other.tag.putDouble(k, tag.getDoubleOr(k, BRAIN_NUMS.get(k)));
+        for (String t : TRAITS) {
+            if (tag.contains(t)) other.tag.putDouble(t, tag.getDoubleOr(t, 50)); else other.tag.remove(t);
+        }
+        other.tag.putString("fightStyle", tag.getStringOr("fightStyle", "AUTO"));
+        other.tag.putString("natural", tag.getStringOr("natural", "CALM"));
+        other.tag.putBoolean("shield", tag.getBooleanOr("shield", true));
+    }
 
     public BotSettings(CompoundTag tag) {
         this.tag = tag;
@@ -27,6 +57,10 @@ public final class BotSettings {
         if (!tag.contains("build")) tag.putBoolean("build", true);
         if (!tag.contains("shield")) tag.putBoolean("shield", true);
         if (!tag.contains("skill")) tag.putString("skill", "NORMAL");
+        // Added in 1.12: every brain behavior is a setting.
+        for (String f : BRAIN_FLAGS) if (!tag.contains(f)) tag.putBoolean(f, true);
+        for (var e : BRAIN_NUMS.entrySet()) if (!tag.contains(e.getKey())) tag.putDouble(e.getKey(), e.getValue());
+        if (!tag.contains("fightStyle")) tag.putString("fightStyle", "AUTO");
     }
 
     public static BotSettings create(String name, int color) {
@@ -88,7 +122,15 @@ public final class BotSettings {
                 }
                 case "color" -> tag.putInt(key, Integer.parseInt(value) & 0xFFFFFF);
                 case "slim", "nametag", "glow", "highlight", "particles", "anger", "autoArmor", "autoPickup", "respawn",
-                     "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build", "shield" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                     "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build", "shield",
+                     "traitsAuto", "mindSmart", "prioritize", "holdGround", "chaseLeash", "learn", "lookAround", "followJitter",
+                     "reactToMove", "edgeCrouch", "idleHops", "circle", "crits", "aimAhead", "autoStep" -> tag.putBoolean(key, Boolean.parseBoolean(value));
+                case "tBravery", "tAggression", "tCuriosity", "tSociability", "tCarefulness", "tAlertness" -> tag.putDouble(key, clamp(value, 0, 100));
+                case "leash" -> tag.putDouble(key, clamp(value, 0, 80));
+                case "reaction" -> tag.putDouble(key, clamp(value, 0, 300));
+                case "eatAt" -> tag.putDouble(key, clamp(value, 0, 95));
+                case "wanderRadius" -> tag.putDouble(key, clamp(value, 0, 40));
+                case "fightStyle" -> { if (!FIGHT_STYLES.contains(value)) return false; tag.putString(key, value); }
                 case "natural" -> { if (!Set.of("OFF", "CALM", "LIVELY").contains(value)) return false; tag.putString(key, value); }
                 case "job" -> { if (!io.github.phelllo.botmanager.ai.BotJobs.JOBS.contains(value)) return false; tag.putString(key, value); }
                 case "jobRadius" -> tag.putDouble(key, clamp(value, 3, 24));

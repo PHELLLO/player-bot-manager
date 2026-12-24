@@ -515,7 +515,7 @@ public final class BotBrain {
             status = "Digging to " + target.getName().getString();
             stuckTicks = 0;
             return;
-        } else if (!ranged && d < 3.6 && r.settings.str("skill").equals("PRO")) {
+        } else if (!ranged && d < 3.6 && r.settings.str("skill").equals("PRO") && r.settings.tag.getBooleanOr("circle", true)) {
             // Circle the opponent instead of standing still.
             bot.getNavigation().stop();
             float side = (bot.tickCount / 25 + bot.getId()) % 2 == 0 ? 0.55f : -0.55f;
@@ -550,7 +550,7 @@ public final class BotBrain {
             else bot.getNavigation().moveTo(to.x, to.y, to.z, speed);
         }
         sprintJump();
-        stepUp();
+        if (bot.record().settings.tag.getBooleanOr("autoStep", true)) stepUp();
         jumpIfStuck();
     }
 
@@ -597,7 +597,7 @@ public final class BotBrain {
             bot.getJumpControl().jump();
             bot.getNavigation().stop();
             repath = 0;
-            if (stuckCount <= 2) sidestep();
+            if (stuckCount <= 2 && bot.record().settings.tag.getBooleanOr("autoStep", true)) sidestep();
             String b = bot.record().settings.behavior();
             if (stuckCount >= 3 && (b.equals("FOLLOW") || b.equals("COME")) && target == null && BotConfig.get().allowTeleport) {
                 stuckCount = 0;

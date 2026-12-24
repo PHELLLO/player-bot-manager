@@ -67,6 +67,12 @@ public final class Mind {
 
     /** The personality comes from the bot record's id, so it stays the same through respawns and restarts. */
     public Personality personality() {
+        if (bot.record() != null && !flag("traitsAuto")) {
+            var t = bot.record().settings.tag;
+            return Personality.build((float) t.getDoubleOr("tBravery", 50) / 100f, (float) t.getDoubleOr("tAggression", 50) / 100f,
+                    (float) t.getDoubleOr("tCuriosity", 50) / 100f, (float) t.getDoubleOr("tSociability", 50) / 100f,
+                    (float) t.getDoubleOr("tCarefulness", 50) / 100f, (float) t.getDoubleOr("tAlertness", 50) / 100f);
+        }
         if (personality == null) {
             java.util.UUID id = bot.record() != null ? bot.record().id : bot.getUUID();
             personality = Personality.of(id);
@@ -74,6 +80,16 @@ public final class Mind {
         }
         return personality;
     }
+
+    private boolean flag(String key) {
+        return bot.record() == null || bot.record().settings.tag.getBooleanOr(key, true);
+    }
+
+    private double num(String key, double def) {
+        return bot.record() == null ? def : bot.record().settings.tag.getDoubleOr(key, def);
+    }
+
+    private boolean smart() { return flag("mindSmart"); }
 
     // ---- memory -----------------------------------------------------------------------------
 
@@ -95,12 +111,12 @@ public final class Mind {
         int interval = Math.clamp(BotConfig.get().aiInterval + bots / 12, 4, 60);
         if (aw.scannedAt < 0 || (bot.tickCount + bot.getId()) % interval == 0) {
             SCANS.incrementAndGet();
-            aw.scan(bot, level, owner, memory(), Math.max(12, Math.min(24, bot.record().settings.num("range"))));
+            aw.scan(bot, level, owner, memory(), Math.max(12, Math.min(24, bot.record().settings.num("range"))), flag("learn"));
             decide(level, owner, target, behavior);
         }
         if (target != reactTo) {
             reactTo = target;
-            reactLeft = target == null ? 0 : reactionTicks();
+            reactLeft = target == null || !smart() ? 0 : reactionTicks();
             holdTicks = 0;
         } else if (reactLeft > 0) reactLeft--;
         if (!ignored.isEmpty() && bot.tickCount % 100 == 0) {
@@ -110,10 +126,15 @@ public final class Mind {
     }
 
     private void decide(ServerLevel level, ServerPlayer owner, LivingEntity target, String behavior) {
+        if (!smart()) {
+            intent = Intent.IDLE;
+            style = Style.STANDARD;
+            return;
+        }
         BotMemory mem = memory();
         float hp = bot.getHealth() / bot.getMaxHealth();
         Personality p = personality();
-        float deathFear = mem.dangerNear(bot.position(), 14, "death") > 0 ? 1.25f : 1f;
+        float deathFear = flag("learn") && mem.dangerNear(bot.position(), 14, "death") > 0 ? 1.25f : 1f;
         float perceived = aw.ratio * deathFear * (1.35f - 0.7f * p.bravery());
 
         Style st = Style.STANDARD;
@@ -123,6 +144,8 @@ public final class Mind {
             else if (weak) st = Style.FINISH;
             else if (p.aggression() > 0.6f && perceived < 0.7f && hp > 0.6f) st = Style.PRESSURE;
         }
+        String forced = bot.record().settings.str("fightStyle");
+        if (target != null && !forced.isEmpty() && !forced.equals("AUTO")) st = Style.valueOf(forced);
         boolean following = behavior.equals("FOLLOW") || behavior.equals("COME");
         Intent in;
         if (target != null) in = aw.ownerUnderAttack ? Intent.PROTECT : Intent.FIGHT;
@@ -145,7 +168,7 @@ public final class Mind {
 
     private void onHurt(DamageSource src, float amount, ServerPlayer owner) {
         reactLeft = 0;
-        if (src == null) return;
+        if (src == null || !flag("learn")) return;
         BotMemory mem = memory();
         Entity attacker = src.getEntity();
         if (attacker instanceof LivingEntity le && attacker != bot) {
@@ -161,11 +184,13 @@ public final class Mind {
     }
 
     public void onKill(LivingEntity victim) {
+        if (!flag("learn")) return;
         memory().foe(Awareness.typeOf(victim)).kills++;
         memory().dirty = true;
     }
 
     public void onDeath() {
+        if (!flag("learn")) return;
         BotMemory mem = memory();
         mem.addDanger(bot.blockPosition(), "death", 3f);
         DamageSource src = bot.getLastDamageSource();
@@ -175,11 +200,12 @@ public final class Mind {
 
     /** Called whenever the bot found itself stuck. The same spot again and again makes it act sooner next time. */
     public void onStuck() {
+        if (!flag("learn")) return;
         memory().addDanger(bot.blockPosition(), "stuck", 1f);
     }
 
     public boolean stuckBefore() {
-        return memory().dangerNear(bot.position(), 3, "stuck") >= 2;
+        return flag("learn") && memory().dangerNear(bot.position(), 3, "stuck") >= 2;
     }
 
     // ---- experience -------------------------------------------------------------------------
@@ -200,7 +226,7 @@ public final class Mind {
 
     public Style style() { return style; }
 
-    public boolean guarded() { return style == Style.GUARDED; }
+    public boolean guarded() { return style == Style.GUARDED && smart(); }
 
     public int reactionTicks() {
         var s = bot.record().settings;
@@ -209,18 +235,23 @@ public final class Mind {
         base *= skill.equals("PRO") ? 0.6f : skill.equals("EASY") ? 1.5f : 1f;
         if (s.bool("null") || s.bool("pvpEnemy")) base *= 0.5f;
         base *= 1 - 0.4f * experience();
+        base *= (float) (num("reaction", 100) / 100.0);
+        if (num("reaction", 100) <= 0) return 0;
         return Math.round(base) + rnd.nextInt(4);
     }
 
     /** True while the bot is still noticing a new enemy. Real players need a moment too. */
-    public boolean reacting() { return reactLeft > 0; }
+    public boolean reacting() { return reactLeft > 0 && smart(); }
 
-    public double leash() { return 14 + 26 * personality().bravery(); }
+    public double leash() {
+        double custom = num("leash", 0);
+        return custom > 0 ? custom : 14 + 26 * personality().bravery();
+    }
 
     /** Bots stay near their owner: a bot does not chase a lone mob across the map. */
     public boolean allowChase(LivingEntity target, ServerPlayer owner, boolean ordered, String behavior) {
         var s = bot.record().settings;
-        if (ordered || owner == null || owner.level() != bot.level() || s.bool("pvpEnemy") || s.bool("null") || target == owner) return true;
+        if (!smart() || !flag("chaseLeash") || ordered || owner == null || owner.level() != bot.level() || s.bool("pvpEnemy") || s.bool("null") || target == owner) return true;
         if (!behavior.equals("FOLLOW") && !behavior.equals("COME")) return true;
         double leash = leash() * (style == Style.PRESSURE ? 1.3 : style == Style.GUARDED ? 0.6 : 1);
         return target.distanceTo(owner) <= leash;
@@ -237,7 +268,7 @@ public final class Mind {
 
     /** Swaps to a more urgent enemy: a creeper about to blow, an archer shooting, something already biting. */
     public LivingEntity prioritize(LivingEntity current) {
-        if (aw.hostiles.isEmpty()) return current;
+        if (aw.hostiles.isEmpty() || !smart() || !flag("prioritize")) return current;
         double cur = current == null ? 99 : bot.distanceTo(current);
         LivingEntity best = current;
         float bestScore = current == null ? -1 : urgency(current, cur);
@@ -265,7 +296,7 @@ public final class Mind {
 
     /** With several enemies around, a careful bot lets them come to it, next to its owner, instead of running out alone. */
     public boolean holdGround(double dist, boolean ranged, ServerPlayer owner) {
-        if (style != Style.GUARDED || ranged || aw.rangedThreat || owner == null || dist < 5 || aw.ownerDist < 0 || aw.ownerDist > 12) return false;
+        if (!smart() || !flag("holdGround") || style != Style.GUARDED || ranged || aw.rangedThreat || owner == null || dist < 5 || aw.ownerDist < 0 || aw.ownerDist > 12) return false;
         if (++holdTicks > 100) return false;
         return true;
     }
@@ -279,23 +310,25 @@ public final class Mind {
 
     /** Eating threshold: careful bots top up their health earlier when nothing is around. */
     public float eatThreshold() {
-        return aw.hostiles.isEmpty() ? 0.6f + 0.15f * personality().carefulness() : 0.6f;
+        double custom = num("eatAt", 0);
+        if (custom > 0) return (float) (custom / 100.0);
+        return aw.hostiles.isEmpty() && smart() ? 0.6f + 0.15f * personality().carefulness() : 0.6f;
     }
 
     public boolean edgeCrouch(boolean standingStill) {
-        return standingStill && !natural().equals("OFF") && aw.nearEdge && !bot.isInWater();
+        return standingStill && flag("edgeCrouch") && !natural().equals("OFF") && aw.nearEdge && !bot.isInWater();
     }
 
     /** Follow distance that breathes a little over time, so followers do not stand at a fixed ring. */
     public double keepJitter(double keep) {
-        if (natural().equals("OFF")) return keep;
+        if (natural().equals("OFF") || !flag("followJitter")) return keep;
         double phase = Math.sin((bot.tickCount + bot.getId() * 37L) / 240.0);
         return keep * (1 + (0.12 + 0.1 * (1 - personality().sociability())) * phase);
     }
 
     /** A moment of reaction before a bot that has been standing around sets off after its owner. */
     public boolean waitingToReact(ServerPlayer owner) {
-        if (natural().equals("OFF")) return false;
+        if (natural().equals("OFF") || !flag("reactToMove")) return false;
         boolean moving = owner.position().distanceToSqr(lastOwnerPos) > 0.0025;
         lastOwnerPos = owner.position();
         if (moving) {
@@ -312,9 +345,9 @@ public final class Mind {
     /** Looks around like a player: at its owner, at nearby creatures, at danger, or just somewhere. Also small idle fidgets. */
     public void natural(ServerPlayer owner, boolean moving) {
         if (natural().equals("OFF") || bot.isSleeping() || bot.isPassenger()) return;
-        if (--lookLeft <= 0) pickLook(owner, moving);
-        if (lookPoint != null && (!moving || glanceLeft-- > 0)) bot.getLookControl().setLookAt(lookPoint.x, lookPoint.y, lookPoint.z, 14f, 28f);
-        if (!moving && natural().equals("LIVELY") && bot.onGround()) {
+        if (flag("lookAround") && --lookLeft <= 0) pickLook(owner, moving);
+        if (flag("lookAround") && lookPoint != null && (!moving || glanceLeft-- > 0)) bot.getLookControl().setLookAt(lookPoint.x, lookPoint.y, lookPoint.z, 14f, 28f);
+        if (!moving && natural().equals("LIVELY") && flag("idleHops") && bot.onGround()) {
             long t = bot.tickCount;
             if (t >= nextHop) {
                 nextHop = t + 200 + rnd.nextInt(500);
@@ -394,7 +427,8 @@ public final class Mind {
     }
 
     private BlockPos chooseSpot(ServerLevel level, BotMemory mem) {
-        double radius = 10 + 8 * personality().curiosity();
+        double custom = num("wanderRadius", 0);
+        double radius = custom > 0 ? Math.max(5, custom) : 10 + 8 * personality().curiosity();
         BlockPos best = null;
         float bestScore = -99;
         for (int i = 0; i < 6; i++) {

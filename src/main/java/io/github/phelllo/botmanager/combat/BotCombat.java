@@ -115,7 +115,7 @@ public final class BotCombat {
     private void melee(ServerLevel level, LivingEntity target, boolean canSee) {
         double dist = bot.distanceTo(target);
         String skill = bot.record().settings.str("skill");
-        boolean pro = skill.equals("PRO"), easy = skill.equals("EASY");
+        boolean pro = skill.equals("PRO") && bot.record().settings.tag.getBooleanOr("crits", true), easy = skill.equals("EASY");
         boolean shield = !easy && BotGear.isShield(bot.getOffhandItem());
         boolean inRange = canSee && bot.isWithinMeleeAttackRange(target);
         // Pro bots jump first and swing on the way down, which is a critical hit.
@@ -212,7 +212,7 @@ public final class BotCombat {
         Vec3 tv = target.getDeltaMovement();
         double lead = Math.min(25, bot.distanceTo(target) / velocity);
         boolean easyAim = bot.record().settings.str("skill").equals("EASY");
-        double k = easyAim ? 0 : 1;
+        double k = easyAim || !bot.record().settings.tag.getBooleanOr("aimAhead", true) ? 0 : 1;
         double dx = target.getX() + tv.x * lead * k - bot.getX();
         double dz = target.getZ() + tv.z * lead * k - bot.getZ();
         double dy = target.getY(0.4) - projectile.getY();
