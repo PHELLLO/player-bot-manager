@@ -210,7 +210,7 @@ public class BotClientTests implements FabricClientGameTest {
             ctx.waitTicks(10);
             click(ctx, "aiPage0");
             ctx.waitTicks(10);
-            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(360));
+            ctx.runOnClient(mc -> ((BotManagerScreen) mc.gui.screen()).testScroll(410));
             ctx.waitTicks(15);
             ctx.takeScreenshot("ai-commands-scrolled");
             click(ctx, "formation:V");

@@ -11,7 +11,7 @@ A Fabric mod for Minecraft Java Edition **26.4**. Spawn player-like AI bots, giv
    - Windows: press `Win + R`, type `%appdata%\.minecraft\mods`, press Enter (create `mods` if it is missing)
    - Mac: `~/Library/Application Support/minecraft/mods`
    - Linux: `~/.minecraft/mods`
-5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.11.0.jar`.
+5. Put **both** files in it: the Fabric API jar and `player-bot-manager-1.12.0.jar`.
 6. In the launcher pick the Fabric 26.4 profile, press Play, open a world, press **Right Shift**.
 
 ## Command wheel
@@ -150,7 +150,7 @@ New in 1.2 (tested): bridging a gap to the owner, bridging to an enemy with Foll
 Needs JDK 25: `./gradlew build`. The jar appears in `build/libs/`.
 
 
-## Bot mind (1.11.0)
+## Bot mind (1.12.0)
 
 Every bot has its own character and decides how to carry out your commands.
 
@@ -161,3 +161,10 @@ Every bot has its own character and decides how to carry out your commands.
 - **Memory** (saved with the world): where it was hurt or died, where it got stuck, which mob types hurt it or lost to it, players who attacked it, areas it explored. Bots act sooner at spots where they got stuck, treat mobs that hurt them as more dangerous, and are warier near where they died.
 - **Experience**: Rookie, Regular, Veteran, Elite from kills and time alive. Experienced bots react faster and shoot straighter.
 - **Natural behavior** (AI tab, per bot): Off = like before. Calm (default) = looks around at you, enemies and animals, notices when you start moving, keeps a loosely varying follow distance, crouches at ledges. Lively = also wanders around when idle, preferring unseen places and avoiding remembered dangers, hops and fidgets.
+
+
+## Brain settings and stuck help (1.12.0)
+
+- **AI tab > Brain settings**: every part of the bot's thinking is a per-bot setting: personality traits (automatic or custom), the master "think about the situation" switch, urgent-target switching, hold position when outnumbered, chase limit, learning/memory, shield, fight style (Auto / Pressure / Standard / Guarded), reaction time, eating threshold, look-around, follow-distance variation, noticing when you move, ledge crouching, idle hops, wander radius, circling, critical hops, arrow leading, stepping and sidestepping, occasional sprint hops, helping with what you fight, walking pace, and teleporting as a last resort. "Reset to defaults" and "Copy to all my bots" are at the bottom. Presets save these too.
+- **Bot stuck help** (AI tab per bot, and on Home for all bots): when a following bot is stuck or stops making progress toward you, it tries in order: sidestep, ender pearl to you, tunnelling, elytra, building, and only then teleporting (if teleporting is allowed). A Creative owner gives the bot a pickaxe, pearls and blocks for this. Off by default.
+- Movement is calmer: bots walk when close, run when far or when you run, and hop only occasionally.
