@@ -96,6 +96,7 @@ public final class BotSettings {
         s.tag.putBoolean("smartFood", true);
         s.tag.putBoolean("sleep", false);
         s.tag.putString("natural", "CALM");
+        s.tag.putBoolean("stuckHelp", false);
         s.tag.putString("team", "");
         return s;
     }
@@ -123,7 +124,7 @@ public final class BotSettings {
                 case "color" -> tag.putInt(key, Integer.parseInt(value) & 0xFFFFFF);
                 case "slim", "nametag", "glow", "highlight", "particles", "anger", "autoArmor", "autoPickup", "respawn",
                      "respawnAtOwner", "keepItems", "medic", "loot", "smartFood", "sleep", "retreat", "human", "build", "shield",
-                     "traitsAuto", "mindSmart", "prioritize", "holdGround", "chaseLeash", "learn", "lookAround", "followJitter",
+                     "stuckHelp", "traitsAuto", "mindSmart", "prioritize", "holdGround", "chaseLeash", "learn", "lookAround", "followJitter",
                      "reactToMove", "edgeCrouch", "idleHops", "circle", "crits", "aimAhead", "autoStep" -> tag.putBoolean(key, Boolean.parseBoolean(value));
                 case "tBravery", "tAggression", "tCuriosity", "tSociability", "tCarefulness", "tAlertness" -> tag.putDouble(key, clamp(value, 0, 100));
                 case "leash" -> tag.putDouble(key, clamp(value, 0, 80));

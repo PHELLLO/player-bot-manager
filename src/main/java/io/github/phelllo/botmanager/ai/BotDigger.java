@@ -53,8 +53,11 @@ final class BotDigger {
     }
 
     /** Returns true while the bot is digging or stepping into its tunnel; the caller should not steer then. */
-    boolean tick(ServerLevel level, LivingEntity dest) {
-        if (!bot.record().settings.bool("dig") || bot.isPassenger() || bot.isInWater() || bot.viewers > 0) {
+    boolean tick(ServerLevel level, LivingEntity dest) { return tick(level, dest, false); }
+
+    /** {@code force} is used by "Bot stuck help": dig even if the dig setting is off, and even if a walking path exists. */
+    boolean tick(ServerLevel level, LivingEntity dest, boolean force) {
+        if ((!force && !bot.record().settings.bool("dig")) || bot.isPassenger() || bot.isInWater() || bot.viewers > 0) {
             stop();
             return false;
         }
@@ -69,7 +72,7 @@ final class BotDigger {
         if (--recheck > 0) return active;
         recheck = 10;
         Path path = bot.getNavigation().createPath(dest, 0);
-        if (path != null && path.canReach()) {
+        if (!force && path != null && path.canReach()) {
             active = false;
             return false;
         }

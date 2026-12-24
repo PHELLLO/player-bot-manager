@@ -320,6 +320,8 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         button(g, "spawn", "+  Spawn bot", cx + cw - 170, y, 96, 22, Ui.PURPLE, () -> ClientState.send("spawn", null, null, null));
         danger(g, "deleteAll", "Delete all", cx + cw - 70, y, 62, 22, () -> ClientState.send("deleteAll", null, null, null));
         y += 28;
+        boolean allHelp = !ClientState.bots.isEmpty() && ClientState.bots.stream().allMatch(b -> b.getCompoundOrEmpty("settings").getBooleanOr("stuckHelp", false));
+        y = toggle(g, "allStuckHelp", "Bot stuck help for all bots (pearl, dig, fly, build)", allHelp, y, v -> ClientState.send("all", null, "", v ? "stuckHelpOn" : "stuckHelpOff"));
         y = toggle(g, "prefNoRespawn", "No bot respawn at all (dead bots are gone)", ClientState.noRespawn, y, v -> ClientState.send("pref", null, "noRespawn", String.valueOf(v)));
         ClientState.ticked.retainAll(ClientState.bots.stream().map(b -> b.getStringOr("id", "")).collect(java.util.stream.Collectors.toSet()));
         int ticked = ClientState.ticked.size();
@@ -606,6 +608,8 @@ public class BotManagerScreen extends net.minecraft.client.gui.screens.Screen {
         }
         y += 25;
         y = note(g, "Calm: looks around, notices you, keeps a loose distance. Lively: also wanders around when idle, hops and fidgets. Off: robotic like before.", y);
+        y = toggle(g, "stuckHelp", "Bot stuck help (pearl, dig, fly, build)", s.getBooleanOr("stuckHelp", false), y, v -> set(b, "stuckHelp", v));
+        y = note(g, "When this bot follows you and gets stuck it tries, in order: a sidestep, an ender pearl to you, tunnelling, elytra, building, and teleporting only as the last resort. It uses what it carries (a Creative owner gives it a pickaxe, pearls and blocks).", y);
         y = toggle(g, "followMe", "Follow me", behavior.equals("FOLLOW"), y, v -> ClientState.send(v ? "follow" : "idle", id, null, null));
         y = toggle(g, "build", "Bridge and build up with blocks", s.getBooleanOr("build", true), y, v -> set(b, "build", v));
         y = toggle(g, "shield", "Raise shield when in danger", s.getBooleanOr("shield", true), y, v -> set(b, "shield", v));

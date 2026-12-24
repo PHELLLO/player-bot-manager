@@ -396,6 +396,11 @@ public final class BotActions {
                 }
                 return on ? count + " turned into enemies. They will hunt you." : count + " are friends again";
             }
+            case "stuckHelpOn", "stuckHelpOff" -> {
+                boolean on = order.equals("stuckHelpOn");
+                for (BotRecord r : mine) r.settings.tag.putBoolean("stuckHelp", on);
+                return count + (on ? ": stuck help is on. They pearl, dig, fly or build to get to you." : ": stuck help is off");
+            }
             case "follow", "stay" -> {
                 for (BotRecord r : mine) {
                     if (r.entity != null) r.entity.brain.stopAttacking();

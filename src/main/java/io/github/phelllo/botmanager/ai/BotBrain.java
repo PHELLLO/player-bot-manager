@@ -219,7 +219,20 @@ public final class BotBrain {
                     status = "Waiting for owner";
                     halt();
                 } else {
-                    if (r.settings.bool("reach") && !eating && reach(level, owner)) break;
+                    // Standing still far from the owner for about three seconds also counts as stuck.
+                    if (stuckHelpOn() && !stuckMode && bot.tickCount % 20 == 0) {
+                        boolean far = bot.distanceTo(owner) > r.settings.num("followDist") + 4;
+                        farStill = far && bot.position().distanceToSqr(farPos) < 0.25 ? farStill + 1 : 0;
+                        farPos = bot.position();
+                        if (farStill >= 3) {
+                            stuckMode = true;
+                            stuckSince = bot.tickCount;
+                            farStill = 0;
+                            stuckKit(level);
+                        }
+                    }
+                    if (stuckMode && (bot.distanceTo(owner) <= r.settings.num("followDist") + 2 || bot.tickCount - stuckSince > 1200)) stuckMode = false;
+                    if ((r.settings.bool("reach") || stuckMode) && !eating && reach(level, owner)) break;
                     // Over a gap or up to a ledge: build the way there. Not while the owner is in the air.
                     if (owner.onGround() && builder.tick(level, owner, behavior.equals("COME") ? 2.5 : r.settings.num("followDist"))) {
                         status = "Building to you";
@@ -354,6 +367,26 @@ public final class BotBrain {
     }
 
     private boolean unreachable;
+    private boolean stuckMode;
+    private int farStill;
+    private Vec3 farPos = Vec3.ZERO;
+    private long stuckSince;
+
+    private boolean stuckHelpOn() { return bot.record().settings.tag.getBooleanOr("stuckHelp", false); }
+
+    private int countOf(net.minecraft.world.item.Item item) {
+        int n = 0;
+        for (int i = 0; i < BotEntity.INVENTORY_SIZE; i++) if (bot.inventory.getItem(i).is(item)) n += bot.inventory.getItem(i).getCount();
+        return n;
+    }
+
+    /** A Creative owner gets the bot a free pickaxe, pearls and blocks for getting out, like presets and duplicates do. */
+    private void stuckKit(ServerLevel level) {
+        if (!(level.getPlayerByUUID(bot.record().owner) instanceof ServerPlayer sp) || !io.github.phelllo.botmanager.preset.PresetManager.mayCopyItems(sp)) return;
+        if (countOf(Items.DIAMOND_PICKAXE) + countOf(Items.NETHERITE_PICKAXE) + countOf(Items.IRON_PICKAXE) == 0) bot.inventory.addItem(new ItemStack(Items.DIAMOND_PICKAXE));
+        if (countOf(Items.ENDER_PEARL) == 0) bot.inventory.addItem(new ItemStack(Items.ENDER_PEARL, 8));
+        if (countOf(Items.COBBLESTONE) < 16) bot.inventory.addItem(new ItemStack(Items.COBBLESTONE, 32));
+    }
     private int reachCheck;
 
     /** "Reach me anywhere": when the owner cannot be walked to, fly, pearl or tunnel instead. */
@@ -365,7 +398,7 @@ public final class BotBrain {
             unreachable = path == null || !path.canReach();
         }
         double d = bot.distanceTo(owner), dy = owner.getY() - bot.getY();
-        boolean needs = unreachable || dy > 8;
+        boolean needs = unreachable || dy > 8 || stuckMode;
         if (elytra.active() || (needs && d > 14)) {
             if (elytra.tick(level, owner) && elytra.active()) {
                 status = "Flying to you";
@@ -373,11 +406,11 @@ public final class BotBrain {
             }
         }
         if (!needs) return false;
-        if (d > 10 && throwPearl(level, owner, 40)) {
+        if (d > (stuckMode ? 6 : 10) && throwPearl(level, owner, 40)) {
             status = "Pearling to you";
             return true;
         }
-        if (digger.tick(level, owner)) {
+        if (digger.tick(level, owner, stuckMode)) {
             status = "Digging to you";
             stuckTicks = 0;
             return true;
@@ -599,7 +632,14 @@ public final class BotBrain {
             repath = 0;
             if (stuckCount <= 2 && bot.record().settings.tag.getBooleanOr("autoStep", true)) sidestep();
             String b = bot.record().settings.behavior();
-            if (stuckCount >= 3 && (b.equals("FOLLOW") || b.equals("COME")) && target == null && BotConfig.get().allowTeleport) {
+            if (stuckHelpOn() && stuckCount >= 2 && target == null && (b.equals("FOLLOW") || b.equals("COME")) && !stuckMode) {
+                // Bot stuck help: from now on it tries everything it has to get to its owner.
+                stuckMode = true;
+                stuckSince = bot.tickCount;
+                if (bot.level() instanceof ServerLevel sl) stuckKit(sl);
+            }
+            boolean mayTeleport = !stuckHelpOn() || (stuckMode && bot.tickCount - stuckSince > 200);
+            if (stuckCount >= 3 && mayTeleport && (b.equals("FOLLOW") || b.equals("COME")) && target == null && BotConfig.get().allowTeleport) {
                 stuckCount = 0;
                 BotManager.bringToOwner(bot.record());
             }

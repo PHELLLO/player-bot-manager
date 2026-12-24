@@ -2122,4 +2122,66 @@ public class BotServerTests {
         check(h, as.tag.getBooleanOr("learn", false) && as.num("leash") == 0 && as.str("natural").equals("CALM") && as.bool("traitsAuto") && !as.tag.contains("tCuriosity"), "reset did not restore defaults");
         h.succeed();
     }
+
+    @GameTest(maxTicks = 1200)
+    public void stuckHelpTunnelsToOwnerBehindRock(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        for (int z = 0; z < 8; z++) for (int y = 2; y <= 7; y++) h.setBlock(4, y, z, Blocks.STONE);
+        Vec3 at = h.absoluteVec(new Vec3(6.5, 2, 2.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        b.record().settings.tag.putBoolean("dig", false);
+        b.record().settings.tag.putBoolean("build", false);
+        b.record().settings.tag.putBoolean("stuckHelp", true);
+        b.inventory.setItem(0, new ItemStack(Items.IRON_PICKAXE));
+        Vec3 from = h.absoluteVec(new Vec3(1.5, 2, 2.5));
+        b.snapTo(from.x, from.y, from.z);
+        h.succeedWhen(() -> check(h, b.getX() > h.absoluteVec(new Vec3(4.5, 2, 2)).x - 0.5, "stuck help did not get the bot through, x=" + b.getX() + " " + b.brain.status()));
+    }
+
+    @GameTest(maxTicks = 900)
+    public void withoutStuckHelpBotStaysBehindRock(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        for (int z = 0; z < 8; z++) for (int y = 2; y <= 7; y++) h.setBlock(4, y, z, Blocks.STONE);
+        Vec3 at = h.absoluteVec(new Vec3(6.5, 2, 2.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        b.record().settings.tag.putBoolean("dig", false);
+        b.record().settings.tag.putBoolean("build", false);
+        b.record().settings.tag.putBoolean("stuckHelp", false);
+        b.inventory.setItem(0, new ItemStack(Items.IRON_PICKAXE));
+        Vec3 from = h.absoluteVec(new Vec3(1.5, 2, 2.5));
+        b.snapTo(from.x, from.y, from.z);
+        BotConfig.get().allowTeleport = false;
+        h.runAfterDelay(500, () -> {
+            check(h, b.getX() < h.absoluteVec(new Vec3(4.5, 2, 2)).x - 0.5, "the switch is off, so the bot must not dig through");
+            BotConfig.get().allowTeleport = true;
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 700)
+    public void stuckHelpPearlsToOwner(GameTestHelper h) {
+        floor(h);
+        ServerPlayer p = owner(h);
+        for (int z = 0; z < 8; z++) for (int y = 2; y <= 7; y++) h.setBlock(4, y, z, Blocks.STONE);
+        Vec3 at = h.absoluteVec(new Vec3(7.5, 2, 2.5));
+        p.teleportTo(at.x, at.y, at.z);
+        BotEntity b = bot(h, p, "FOLLOW", "PASSIVE");
+        b.record().settings.set("followDist", "2");
+        b.record().settings.tag.putBoolean("stuckHelp", true);
+        b.record().settings.tag.putBoolean("build", false);
+        b.inventory.setItem(0, new ItemStack(Items.ENDER_PEARL, 4));
+        Vec3 from = h.absoluteVec(new Vec3(0.5, 2, 2.5));
+        b.snapTo(from.x, from.y, from.z);
+        BotConfig.get().allowTeleport = false;
+        h.succeedWhen(() -> {
+            BotConfig.get().allowTeleport = true;
+            check(h, b.getX() > h.absoluteVec(new Vec3(4.5, 2, 2)).x, "pearl did not carry the bot past the wall, x=" + b.getX() + " " + b.brain.status());
+        });
+    }
 }
